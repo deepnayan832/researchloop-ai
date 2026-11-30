@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { randomBytes, scrypt, scryptSync, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { AppConfig, Exchange, ResearchRun } from "./types.js";
@@ -67,10 +67,11 @@ function clientAddress(request: IncomingMessage, config: AppConfig): string {
   return request.socket.remoteAddress || "unknown";
 }
 
-function createBasicAuthValidator(expectedPassword: string): (request: IncomingMessage) => boolean {
+function createBasicAuthValidator(expectedPassword: string): (request: IncomingMessage) => Promise<boolean | null> {
   const salt = randomBytes(16);
   const expected = scryptSync(expectedPassword, salt, 32);
-  return (request: IncomingMessage): boolean => {
+  let inFlight = 0;
+  return async (request: IncomingMessage): Promise<boolean | null> => {
     const authorization = request.headers.authorization || "";
     const match = /^Basic\s+([A-Za-z0-9+/=]+)$/i.exec(authorization);
     if (!match) return false;
@@ -79,8 +80,19 @@ function createBasicAuthValidator(expectedPassword: string): (request: IncomingM
     catch { return false; }
     const separator = decoded.indexOf(":");
     if (separator < 0 || decoded.slice(0, separator) !== "researchloop") return false;
-    const supplied = scryptSync(decoded.slice(separator + 1), salt, 32);
-    return timingSafeEqual(supplied, expected);
+    if (inFlight >= 4) return null;
+    inFlight++;
+    try {
+      const supplied = await new Promise<Buffer>((resolve, reject) => {
+        scrypt(decoded.slice(separator + 1), salt, 32, (error, key) => {
+          if (error) reject(error);
+          else resolve(key);
+        });
+      });
+      return timingSafeEqual(supplied, expected);
+    } finally {
+      inFlight--;
+    }
   };
 }
 
@@ -266,7 +278,14 @@ export function createResearchServer(input: {
       const address = clientAddress(request, input.config);
       // Leave the basic health probe public so managed hosts can verify readiness.
       // Failed Basic Auth attempts are rate-limited independently of the application session.
-      if (pathname !== "/api/health" && basicAuthValidator && !basicAuthValidator(request)) {
+      const basicAuth = pathname !== "/api/health" && basicAuthValidator
+        ? await basicAuthValidator(request)
+        : true;
+      if (basicAuth === null) {
+        jsonResponse(response, 503, { error: "Authentication temporarily busy. Try again shortly." }, { "Retry-After": "1" });
+        return;
+      }
+      if (!basicAuth) {
         if (!basicAuthLimiter.allow("basic-auth:" + address, 10)) {
           jsonResponse(response, 429, { error: "Too many authentication attempts. Try again in a minute." }, { "Retry-After": "60" });
           return;
