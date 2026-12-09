@@ -15,7 +15,7 @@
 
 Research Loop AI is designed to turn complex research tasks into a <strong>repeatable AI-powered workflow</strong> — from finding relevant information and tracking changes to cross-checking sources, analyzing trends, and generating concise, actionable insights.
 
-### What it does
+## What it does
 
 - 🔎 <strong>Deep Research</strong> — Searches and collects information from multiple sources.
 - 🔄 <strong>Continuous Research Loops</strong> — Re-runs research automatically on a schedule.
@@ -34,6 +34,8 @@ Research Loop AI is designed to turn complex research tasks into a <strong>repea
 </blockquote>
 
 ## Architecture
+
+In words: each query is planned, researched through configured providers, converted into cited evidence, analyzed, and critiqued. Unresolved gaps trigger a bounded retry; finalization happens only after the quality gate passes. Runs are stored in SQLite and progress is streamed over SSE.
 
     User query
        ↓
