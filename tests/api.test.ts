@@ -163,6 +163,10 @@ test("production access gate, trusted public origin, secure cookie, and headers"
   assert.equal(blocked.status, 401);
   assert.match(blocked.headers.get("www-authenticate") || "", /Basic/);
 
+  const invalidAuthorization = "Basic " + Buffer.from("researchloop:incorrect-password").toString("base64");
+  const rejected = await fetch(base + "/api/providers/health", { headers: { Authorization: invalidAuthorization } });
+  assert.equal(rejected.status, 401);
+
   const authorization = "Basic " + Buffer.from("researchloop:unit-test-password-long-enough").toString("base64");
   const health = await fetch(base + "/api/providers/health", { headers: { Authorization: authorization } });
   assert.equal(health.status, 200);
