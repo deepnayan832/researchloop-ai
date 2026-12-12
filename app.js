@@ -538,9 +538,23 @@ function renderApp(preserveContentState) {
   if (nextFocus && !nextFocus.disabled) nextFocus.focus({ preventScroll: true });
 }
 
+/*
+ * The public showcase is served from GitHub Pages, which has no API host.
+ * Probing /api/* there only produces 404 noise in the console, so detect the
+ * static preview up front and render the offline state without a request.
+ * A page that sets <meta name="researchloop-api" content="https://host"> is
+ * treated as a configured deployment and keeps probing normally.
+ */
+function isStaticPreview() {
+  if (document.querySelector('meta[name="researchloop-api"]')) return false;
+  if (location.protocol === 'file:') return true;
+  return /(^|\.)github\.io$/i.test(location.hostname);
+}
+
 async function apiRequest(url, options) {
   let response;
   try {
+    if (isStaticPreview()) throw new Error('The research backend is not available on the static preview.');
     response = await fetch(url, Object.assign({ credentials: 'same-origin' }, options || {}));
   } catch (error) {
     setBackendStatus(false);
