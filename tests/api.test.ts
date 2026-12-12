@@ -163,6 +163,18 @@ test("production access gate, trusted public origin, secure cookie, and headers"
   assert.equal(blocked.status, 401);
   assert.match(blocked.headers.get("www-authenticate") || "", /Basic/);
 
+  // A well-formed credential with the wrong password must be rejected by the
+  // scrypt derivation/comparison path, not merely a missing header.
+  const invalidAuthorization = "Basic " + Buffer.from("researchloop:incorrect-password").toString("base64");
+  const rejected = await fetch(base + "/api/providers/health", { headers: { Authorization: invalidAuthorization } });
+  assert.equal(rejected.status, 401);
+  assert.match(rejected.headers.get("www-authenticate") || "", /Basic/);
+
+  // Wrong username is likewise rejected before the password check succeeds.
+  const wrongUserAuthorization = "Basic " + Buffer.from("wronguser:unit-test-password-long-enough").toString("base64");
+  const wrongUser = await fetch(base + "/api/providers/health", { headers: { Authorization: wrongUserAuthorization } });
+  assert.equal(wrongUser.status, 401);
+
   const authorization = "Basic " + Buffer.from("researchloop:unit-test-password-long-enough").toString("base64");
   const health = await fetch(base + "/api/providers/health", { headers: { Authorization: authorization } });
   assert.equal(health.status, 200);
