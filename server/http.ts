@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { AppConfig, Exchange, ResearchRun } from "./types.js";
@@ -67,6 +67,13 @@ function clientAddress(request: IncomingMessage, config: AppConfig): string {
   return request.socket.remoteAddress || "unknown";
 }
 
+const BASIC_AUTH_SALT = randomBytes(16);
+const expectedAuthHashCache = new Map<string, Buffer>();
+
+function scryptPasswordHash(password: string): Buffer {
+  return scryptSync(password, BASIC_AUTH_SALT, 32, { N: 16384, r: 8, p: 1 });
+}
+
 function hasValidBasicAuth(request: IncomingMessage, expectedPassword: string): boolean {
   const authorization = request.headers.authorization || "";
   const match = /^Basic\s+([A-Za-z0-9+/=]+)$/i.exec(authorization);
@@ -76,8 +83,13 @@ function hasValidBasicAuth(request: IncomingMessage, expectedPassword: string): 
   catch { return false; }
   const separator = decoded.indexOf(":");
   if (separator < 0 || decoded.slice(0, separator) !== "researchloop") return false;
-  const supplied = createHash("sha256").update(decoded.slice(separator + 1)).digest();
-  const expected = createHash("sha256").update(expectedPassword).digest();
+  const suppliedPassword = decoded.slice(separator + 1);
+  let expected = expectedAuthHashCache.get(expectedPassword);
+  if (!expected) {
+    expected = scryptPasswordHash(expectedPassword);
+    expectedAuthHashCache.set(expectedPassword, expected);
+  }
+  const supplied = scryptPasswordHash(suppliedPassword);
   return timingSafeEqual(supplied, expected);
 }
 
@@ -174,7 +186,7 @@ function setSecurityHeaders(response: ServerResponse, secureTransport: boolean):
   response.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");
   response.setHeader("Cross-Origin-Opener-Policy", "same-origin");
   response.setHeader("Cross-Origin-Resource-Policy", "same-origin");
-  const policy = "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'";
+  const policy = "default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self' data:; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'";
   response.setHeader("Content-Security-Policy", secureTransport ? policy + "; upgrade-insecure-requests" : policy);
   if (secureTransport) response.setHeader("Strict-Transport-Security", "max-age=31536000");
 }
@@ -184,7 +196,16 @@ async function serveStatic(urlPath: string, response: ServerResponse, root: stri
   try { decoded = decodeURIComponent(urlPath); }
   catch { throw new HttpError(400, "Invalid URL path."); }
   if (decoded === "/") decoded = "/index.html";
-  const publicFiles = new Set(["/index.html", "/app.js", "/styles.css", "/styles-3d.css", "/assets/research-loop-ai-logo.svg", "/liquid-glass-demo.html", "/liquid-glass-demo.css", "/liquid-glass-demo.js"]);
+  const publicFiles = new Set([
+    "/index.html",
+    "/app.js",
+    "/styles.css",
+    "/styles-3d.css",
+    "/assets/neural-graph-3d.js",
+    "/assets/research-loop-ai-logo.svg",
+    "/robots.txt",
+    "/sitemap.xml"
+  ]);
   const isArtifact = decoded.startsWith("/artifacts/screenshots/") &&
     /\.(png|jpg|jpeg|webp|md)$/i.test(decoded) && !decoded.includes("..");
   if (!publicFiles.has(decoded) && !isArtifact) throw new HttpError(404, "Not found.");

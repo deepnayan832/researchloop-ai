@@ -264,11 +264,18 @@ function renderOverview() {
       '<p class="run-question">' + escapeHtml(latest.query) + '</p><div class="iteration-label"><span>Iteration ' + (latest.iterationCount == null ? 1 : latest.iterationCount) + ' of ' + MAX_ITERATIONS + '</span><span>' + (latest.status === 'running' ? 'Research in progress' : latest.isDemo ? 'Example only' : String(latest.status).toUpperCase()) + '</span></div>' +
       timelineMarkup(latest) + '<button class="button button-primary panel-full-button" type="button" data-open-report="' + escapeHtml(latest.id) + '">Open report ' + icon('arrow') + '</button></div>'
     : '<div class="panel-content"><div class="panel-empty-state latest-empty"><span class="empty-icon">' + icon('clock') + '</span><strong>No recent research run</strong><p>Start a research loop above to see its live status and report here.</p></div></div>';
-  return '<section class="query-section"><h1>Start a Research Loop</h1><p class="section-subtitle">Ask a question. The research loop checks available evidence and reports its limitations.</p><form id="research-form" class="query-form">' +
+  return '<div class="overview-hero-grid">' +
+    '<section class="query-section"><h1>Start a Research Loop</h1><p class="section-subtitle">Ask a question. The research loop checks available evidence and reports its limitations.</p><form id="research-form" class="query-form">' +
     '<label class="query-control"><span class="sr-only">Research question</span>' + icon('search') + '<textarea id="research-query" name="query" aria-describedby="query-error" minlength="12" required placeholder="Ask about a company, market move, or fundamental trend…"></textarea></label>' +
     '<label class="query-select-wrap"><span class="sr-only">Exchange</span><select class="query-select" id="research-exchange" name="exchange"><option value="NSE">NSE</option><option value="BSE">BSE</option><option value="NSE / BSE">NSE / BSE</option></select></label>' +
     '<button class="button button-primary" type="submit"' + disabled + '>' + buttonText + icon('arrow') + '</button></form>' +
     '<div class="query-footnote"><span>' + backendMessage + '</span><span class="query-error" id="query-error" aria-live="polite"></span></div></section>' +
+    '<aside class="nexus-panel" aria-label="3D Autonomous Research Neural Nexus">' +
+    '<div class="nexus-head"><div><div class="nexus-eyebrow">VERIFICATION TOPOLOGY</div><h2 class="nexus-title">3D Neural Knowledge Nexus</h2></div>' +
+    '<div class="nexus-controls"><button class="nexus-btn" id="nexus-pause-btn" type="button" aria-pressed="false">Pause</button><button class="nexus-btn" id="nexus-reset-btn" type="button">Reset</button></div></div>' +
+    '<div class="neural-nexus-3d-container" id="neural-nexus-3d" tabindex="0" aria-label="Interactive 3D neural knowledge graph. Drag or use arrow keys to rotate, R to reset."></div>' +
+    '<div class="nexus-foot"><span>Drag or press arrow keys to inspect</span><span class="nexus-stage-pill" id="nexus-active-node">Forensic Core · Active</span></div>' +
+    '</aside></div>' +
     renderProcess(latest) +
     '<section class="overview-grid"><div class="panel"><div class="panel-head"><h2 class="section-title">Recent research runs</h2><button class="button button-quiet" type="button" data-view="runs">View all runs ' + icon('arrow') + '</button></div>' + renderRunTable(runs.slice(0, 4), true) + '</div>' +
     '<aside class="panel run-panel"><div class="panel-head"><h2 class="section-title">Latest run</h2><span class="panel-head-meta">' + (latest ? (latest.isDemo ? 'Example' : displayDate(latest)) : 'Waiting for a run') + '</span></div>' + latestPanel + '</aside></section>';
@@ -536,6 +543,9 @@ function renderApp(preserveContentState) {
     }) || null;
   }
   if (nextFocus && !nextFocus.disabled) nextFocus.focus({ preventScroll: true });
+  if (window.ResearchLoop3D && typeof window.ResearchLoop3D.mount === 'function') {
+    window.ResearchLoop3D.mount();
+  }
 }
 
 async function apiRequest(url, options) {
@@ -843,6 +853,10 @@ document.addEventListener('submit', function (event) {
       showToast('That symbol is already in the watchlist.');
       return;
     }
+    if (!state.backendAvailable) {
+      showToast('Backend is unavailable in static preview. Start the local server to save symbols.');
+      return;
+    }
     apiRequest('/api/watchlist', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
@@ -882,7 +896,44 @@ document.addEventListener('keydown', function (event) {
   }
 });
 
+function applyTheme(theme) {
+  const next = theme === 'light' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = next;
+  try { window.localStorage.setItem('researchloop-theme', next); } catch (e) {}
+  const toggle = document.getElementById('theme-toggle');
+  const label = document.getElementById('theme-toggle-label');
+  if (toggle) {
+    toggle.setAttribute('aria-pressed', String(next === 'light'));
+    toggle.setAttribute('aria-label', next === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
+  }
+  if (label) label.textContent = next === 'dark' ? 'Light' : 'Dark';
+}
+
+const themeToggleButton = document.getElementById('theme-toggle');
+if (themeToggleButton) {
+  themeToggleButton.addEventListener('click', function () {
+    const current = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+    const next = current === 'dark' ? 'light' : 'dark';
+    applyTheme(next);
+    showToast(next === 'light' ? 'Light theme enabled.' : 'Dark theme enabled.');
+  });
+}
+
+(function initTheme() {
+  let saved = 'dark';
+  try {
+    if (window.localStorage.getItem('researchloop-theme') === 'light') saved = 'light';
+  } catch (e) {}
+  applyTheme(saved);
+})();
+
 async function bootstrap() {
+  if (window.location.hostname.endsWith('github.io')) {
+    state.providerHealth = {};
+    setBackendStatus(false);
+    renderApp();
+    return;
+  }
   try {
     await apiRequest('/api/session');
     const values = await Promise.all([

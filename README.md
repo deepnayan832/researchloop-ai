@@ -174,7 +174,7 @@ Evaluation cases cover missing evidence, conflicting evidence, outdated evidence
 ## Technology stack
 
 - **Backend:** Node.js, TypeScript (`tsx`), `node:sqlite` (built-in), Fastify-style HTTP router
-- **Frontend:** Vanilla JavaScript, HTML5, CSS3 (served by the backend, same-origin)
+- **Frontend:** Vanilla JavaScript, HTML5, CSS3 with dark/light theme support and an interactive 2D/3D Neural Knowledge Nexus canvas (`assets/neural-graph-3d.js`, served by the backend same-origin or statically on GitHub Pages)
 - **Database:** SQLite with WAL mode, foreign-key cascades
 - **Deployment:** Docker, Docker Compose, Caddy (HTTPS/TLS), GitHub Pages (static preview), Render (staging)
 - **CI/CD:** GitHub Actions, CodeQL, security-ci, Dependabot
@@ -183,9 +183,10 @@ Evaluation cases cover missing evidence, conflicting evidence, outdated evidence
 
 - Provider keys are used only in backend requests; excluded from logs, browser responses, URLs, local storage, and report exports
 - Session cookie is `HttpOnly` and `SameSite=Strict`
+- Strict Content Security Policy (`script-src 'self'`, `style-src 'self'`, no third-party font CDNs)
 - Write endpoints require same-origin `HttpOnly` session and origin validation
 - Sliding-window rate limiting for research runs, sessions, and Basic Auth failures
-- Basic Auth gate required in production (`APP_ACCESS_PASSWORD` ≥ 16 chars, `PUBLIC_ORIGIN` HTTPS)
+- Salted `scryptSync` + `timingSafeEqual` Basic Auth verification required in production (`APP_ACCESS_PASSWORD` ≥ 16 chars, `PUBLIC_ORIGIN` HTTPS)
 - No provider keys committed; `.env` is Git-ignored
 
 See [SECURITY.md](SECURITY.md) for the vulnerability reporting policy.
