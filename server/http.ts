@@ -128,7 +128,7 @@ function isSameOrigin(request: IncomingMessage, config: AppConfig): boolean {
 
 async function readJson(request: IncomingMessage): Promise<Record<string, unknown>> {
   const contentType = request.headers["content-type"] || "";
-  if (!contentType.toLowerCase().includes("application/json")) throw new HttpError(415, "Content-Type must be application/json.");
+  if (contentType.split(";", 1)[0]!.trim().toLowerCase() !== "application/json") throw new HttpError(415, "Content-Type must be application/json.");
   const contentLength = Number(request.headers["content-length"] || 0);
   if (contentLength > MAX_BODY_BYTES) throw new HttpError(413, "Request body is too large.");
   const chunks: Buffer[] = [];
@@ -180,6 +180,7 @@ function publicExport(run: ResearchRun): Record<string, unknown> {
 }
 
 function setSecurityHeaders(response: ServerResponse, secureTransport: boolean): void {
+  response.setHeader("X-Robots-Tag", "noindex, nofollow");
   response.setHeader("X-Content-Type-Options", "nosniff");
   response.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   response.setHeader("X-Frame-Options", "DENY");
@@ -216,7 +217,8 @@ async function serveStatic(urlPath: string, response: ServerResponse, root: stri
     : decoded.endsWith(".js") ? "text/javascript; charset=utf-8"
       : decoded.endsWith(".css") ? "text/css; charset=utf-8"
         : decoded.endsWith(".svg") ? "image/svg+xml"
-          : decoded.endsWith(".md") ? "text/plain; charset=utf-8"
+          : decoded.endsWith(".xml") ? "application/xml; charset=utf-8"
+          : decoded.endsWith(".md") || decoded.endsWith(".txt") ? "text/plain; charset=utf-8"
             : decoded.endsWith(".jpg") || decoded.endsWith(".jpeg") ? "image/jpeg"
               : decoded.endsWith(".webp") ? "image/webp" : "image/png";
   const file = await readFile(fullPath);

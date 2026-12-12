@@ -43,6 +43,7 @@ test("serves modernized frontend assets, SEO files, and strict CSP without inlin
 
   const htmlRes = await fetch(`${base}/`);
   assert.equal(htmlRes.status, 200);
+  assert.equal(htmlRes.headers.get("x-robots-tag"), "noindex, nofollow");
   const csp = htmlRes.headers.get("content-security-policy") || "";
   assert.match(csp, /script-src 'self'/);
   assert.match(csp, /style-src 'self'/);
@@ -64,7 +65,20 @@ test("serves modernized frontend assets, SEO files, and strict CSP without inlin
     "/sitemap.xml",
   ]) {
     const assetRes = await fetch(`${base}${assetPath}`);
+    if (assetPath.endsWith(".txt")) assert.match(assetRes.headers.get("content-type") || "", /^text\/plain/);
+    if (assetPath.endsWith(".xml")) assert.match(assetRes.headers.get("content-type") || "", /^application\/xml/);
     assert.equal(assetRes.status, 200, `Expected ${assetPath} to return 200`);
+  }
+
+  const session = await fetch(base + "/api/session");
+  const cookie = session.headers.get("set-cookie")!.split(";")[0]!;
+  for (const [type, status] of [["application/json-other", 415], ["application/json; charset=utf-8", 201]] as const) {
+    const result = await fetch(base + "/api/watchlist", {
+      method: "POST",
+      headers: { Cookie: cookie, Origin: base, "Content-Type": type },
+      body: JSON.stringify({ symbol: "INFY", exchange: "NSE" })
+    });
+    assert.equal(result.status, status);
   }
 
   const demoRes = await fetch(`${base}/liquid-glass-demo.html`);

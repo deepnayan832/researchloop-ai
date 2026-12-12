@@ -1,5 +1,5 @@
 /* ==========================================================================
-   ResearchLoop AI — 3D Immersive Neural Nexus & Theme-Aware Glass System
+   ResearchLoop AI — Workflow guide and themes
    ========================================================================== */
 
 :root,
@@ -99,7 +99,7 @@ html[data-theme="light"] {
   text-underline-offset: 2px;
 }
 
-/* Overview Hero Split: Query Input + 3D Neural Knowledge Nexus */
+/* Research form and stage explorer */
 .overview-hero-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.45fr) minmax(300px, 0.95fr);
@@ -115,7 +115,7 @@ html[data-theme="light"] {
   justify-content: center;
 }
 
-/* 3D Neural Knowledge Nexus Card */
+/* 3D workflow diagram */
 .nexus-panel {
   position: relative;
   display: flex;
@@ -138,17 +138,9 @@ html[data-theme="light"] {
   margin-bottom: 10px;
 }
 
-.nexus-eyebrow {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--green-dark);
-}
-
 .nexus-title {
   margin: 2px 0 0;
-  font: 700 14px/1.3 Manrope, 'Segoe UI', sans-serif;
+  font: 700 17px/1.3 'Segoe UI', sans-serif;
   color: var(--ink);
 }
 
@@ -159,6 +151,7 @@ html[data-theme="light"] {
 }
 
 .nexus-btn {
+  min-height: 36px;
   padding: 5px 10px;
   border: 1px solid var(--line-strong);
   border-radius: 8px;
@@ -176,12 +169,12 @@ html[data-theme="light"] {
 .neural-nexus-3d-container {
   position: relative;
   flex: 1 1 auto;
-  min-height: 210px;
+  min-height: 234px;
   width: 100%;
   border-radius: 12px;
   border: 1px solid var(--line);
   background:
-    radial-gradient(circle at center, rgba(16, 185, 129, 0.14), rgba(15, 23, 42, 0.85) 75%);
+    radial-gradient(ellipse, #153748, #0c1625 78%);
   overflow: hidden;
   cursor: grab;
   outline: none;
@@ -197,6 +190,8 @@ html[data-theme="light"] {
 }
 
 .neural-nexus-canvas {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   display: block;
@@ -204,23 +199,58 @@ html[data-theme="light"] {
 }
 
 .nexus-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+  margin-top: 12px;
+  display: grid;
   gap: 8px;
-  margin-top: 10px;
-  font-size: 11px;
-  color: var(--muted);
 }
 
-.nexus-stage-pill {
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: var(--green-soft);
-  color: var(--green-dark);
-  font-weight: 600;
-  font-size: 10px;
-  white-space: nowrap;
+#stage-picker {
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  color: var(--ink);
+  background: var(--rl-control-bg);
+  font: 600 14px system-ui, sans-serif;
+}
+
+#stage-description {
+  min-height: 3lh;
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.query-section .query-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+}
+
+.query-section .query-control {
+  grid-column: 1 / -1;
+}
+
+.query-section .query-control textarea {
+  height: 104px;
+  padding-top: 16px;
+  resize: vertical;
+  font-size: 16px;
+}
+
+.query-section .button-quiet {
+  align-self: flex-start;
+  margin-top: 12px;
+}
+
+@media (max-width: 500px) {
+  .query-section .query-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nexus-head {
+    flex-wrap: wrap;
+  }
 }
 
 /* Theme-Aware Glass Surfaces */
