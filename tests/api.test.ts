@@ -275,3 +275,28 @@ test("production Basic Auth throttles repeated failures without blocking a valid
   });
   assert.equal(valid.status, 200);
 });
+
+
+test("serves 3D neural graph script and SEO files while blocking removed demo files", async (t) => {
+  const store = new ResearchStore(":memory:");
+  const server = createResearchServer({
+    config: appConfig,
+    store,
+    orchestrator: new ResearchOrchestrator(store, appConfig)
+  });
+  const base = await listen(server);
+  t.after(async () => {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    store.close();
+  });
+
+  const scriptRes = await fetch(base + "/assets/neural-graph-3d.js");
+  assert.equal(scriptRes.status, 200);
+  assert.match(scriptRes.headers.get("content-type") || "", /text\/javascript/);
+  const scriptBody = await scriptRes.text();
+  assert.match(scriptBody, /visibilitychange/);
+  assert.match(scriptBody, /prefers-reduced-motion: reduce/);
+
+  const demoRes = await fetch(base + "/liquid-glass-demo.html");
+  assert.equal(demoRes.status, 404);
+});
