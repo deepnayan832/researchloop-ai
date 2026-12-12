@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { AppConfig, Exchange, ResearchRun } from "./types.js";
@@ -67,6 +67,8 @@ function clientAddress(request: IncomingMessage, config: AppConfig): string {
   return request.socket.remoteAddress || "unknown";
 }
 
+const AUTH_SCRYPT_SALT = randomBytes(16);
+
 function hasValidBasicAuth(request: IncomingMessage, expectedPassword: string): boolean {
   const authorization = request.headers.authorization || "";
   const match = /^Basic\s+([A-Za-z0-9+/=]+)$/i.exec(authorization);
@@ -76,8 +78,8 @@ function hasValidBasicAuth(request: IncomingMessage, expectedPassword: string): 
   catch { return false; }
   const separator = decoded.indexOf(":");
   if (separator < 0 || decoded.slice(0, separator) !== "researchloop") return false;
-  const supplied = createHash("sha256").update(decoded.slice(separator + 1)).digest();
-  const expected = createHash("sha256").update(expectedPassword).digest();
+  const supplied = scryptSync(decoded.slice(separator + 1), AUTH_SCRYPT_SALT, 32);
+  const expected = scryptSync(expectedPassword, AUTH_SCRYPT_SALT, 32);
   return timingSafeEqual(supplied, expected);
 }
 
@@ -184,7 +186,7 @@ async function serveStatic(urlPath: string, response: ServerResponse, root: stri
   try { decoded = decodeURIComponent(urlPath); }
   catch { throw new HttpError(400, "Invalid URL path."); }
   if (decoded === "/") decoded = "/index.html";
-  const publicFiles = new Set(["/index.html", "/app.js", "/styles.css", "/styles-3d.css", "/assets/research-loop-ai-logo.svg", "/liquid-glass-demo.html", "/liquid-glass-demo.css", "/liquid-glass-demo.js"]);
+  const publicFiles = new Set(["/index.html", "/app.js", "/styles.css", "/styles-3d.css", "/assets/neural-graph-3d.js", "/assets/research-loop-ai-logo.svg", "/robots.txt", "/sitemap.xml"]);
   const isArtifact = decoded.startsWith("/artifacts/screenshots/") &&
     /\.(png|jpg|jpeg|webp|md)$/i.test(decoded) && !decoded.includes("..");
   if (!publicFiles.has(decoded) && !isArtifact) throw new HttpError(404, "Not found.");
@@ -195,7 +197,8 @@ async function serveStatic(urlPath: string, response: ServerResponse, root: stri
     : decoded.endsWith(".js") ? "text/javascript; charset=utf-8"
       : decoded.endsWith(".css") ? "text/css; charset=utf-8"
         : decoded.endsWith(".svg") ? "image/svg+xml"
-          : decoded.endsWith(".md") ? "text/plain; charset=utf-8"
+          : decoded.endsWith(".md") || decoded.endsWith(".txt") ? "text/plain; charset=utf-8"
+            : decoded.endsWith(".xml") ? "application/xml; charset=utf-8"
             : decoded.endsWith(".jpg") || decoded.endsWith(".jpeg") ? "image/jpeg"
               : decoded.endsWith(".webp") ? "image/webp" : "image/png";
   const file = await readFile(fullPath);
