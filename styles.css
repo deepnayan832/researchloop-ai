@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap');
-
 :root {
   color-scheme: light;
   --navy: #14243b;
@@ -19,7 +17,7 @@
   --red: #a74b4b;
   --red-soft: #fff0ee;
   --shadow-soft: 0 4px 14px rgba(20, 36, 59, 0.035);
-  font-family: 'DM Sans', Inter, 'Segoe UI', sans-serif;
+  font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -376,7 +374,7 @@ svg { display: block; }
   --violet: #a78bfa;
   --violet-soft: #231e38;
   --shadow-soft: 0 14px 36px rgba(0, 0, 0, .22);
-  font-family: 'DM Sans', Inter, 'Segoe UI', sans-serif;
+  font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
 }
 html, body { background: var(--canvas); color: var(--ink); }
 body { background-image: none; }
