@@ -11,7 +11,7 @@
     "server:dev": "tsx watch server/index.ts",
     "server:start": "node dist/server/index.js",
     "build": "tsc -p tsconfig.json",
-    "test": "tsx --test tests/api.test.ts tests/database.test.ts tests/evaluation.test.ts tests/orchestrator.test.ts tests/providers.test.ts",
+    "test": "tsx --test tests/api.test.ts tests/database.test.ts tests/evaluation.test.ts tests/orchestrator.test.ts tests/providers.test.ts tests/theme.test.ts",
     "evaluate": "tsx server/evaluation/cli.ts",
     "benchmark": "tsx server/evaluation/benchmark.ts"
   },
