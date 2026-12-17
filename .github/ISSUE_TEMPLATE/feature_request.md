@@ -1,23 +1,16 @@
 ---
 name: Feature request
-about: Suggest an idea for ResearchLoop AI
-title: "[FEATURE] "
-labels: ["enhancement"]
-assignees: ""
+about: Propose an improvement or evaluation case for ResearchLoop AI
+title: "[Feature]: "
+labels: enhancement
 ---
 
-## Problem
+## Problem or Use Case
+What research workflow gap or engineering problem does this address?
 
-Is your feature request related to a problem? Please describe.
+## Proposed Design
+Outline the API, UI, evaluator, or provider changes without breaking evidence-verification guarantees.
 
-## Proposed solution
-
-A clear and concise description of what you want to happen.
-
-## Alternatives considered
-
-A clear and concise description of any alternative solutions or features you've considered.
-
-## Additional context
-
-Add any other context about the feature request here.
+## Acceptance Criteria
+- [ ] Preserves strict source attribution and `LIMITED` gate behavior
+- [ ] Covered by unit tests or `evaluation/cases/` fixtures

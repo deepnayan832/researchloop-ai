@@ -1,26 +1,26 @@
 # Contributing to ResearchLoop AI
 
-Contributions that improve research quality, evaluation accuracy, security, or usability are welcome.
+Thank you for helping improve ResearchLoop AI.
 
-## Local Workflow
+## Development Workflow
 
-1. Fork the repository and create a feature branch from `main`:
+1. Fork or branch from `main` using a descriptive branch name (e.g., `fix/auth-hardening` or `feat/evaluator-case`).
+2. Install dependencies with Node.js >= 22.13.0:
    ```bash
-   git checkout -b feat/your-change
+   npm ci
    ```
-2. Install dependencies and verify Node.js `>=22.13.0`:
+3. Run the verification suite before committing:
    ```bash
-   npm install
-   ```
-3. Run the full test suite and TypeScript build before opening a PR:
-   ```bash
-   npm test
    npm run build
+   npm test
+   npm run evaluate
    ```
+4. Never commit `.env` files, SQLite databases, API keys, or fabricated benchmark data.
 
-## Guidelines
+## Pull Request Expectations
 
-- Keep external providers cleanly abstracted under `server/providers/`.
+- Keep changes focused and preserve the evidence-first design principles (`DATA NOT AVAILABLE` when unverified).
+- Add tests under `tests/` and/or evaluation fixtures under `evaluation/cases/` when changing server, provider, or verification logic.
+- Update `README.md` if endpoints, scripts, or environment variables change.
 - Never fabricate market data, citations, or evaluation scores.
-- Add or update tests under `tests/` for any API, security, static asset, or orchestrator changes.
-- Follow the existing strict TypeScript configuration without disabling type checks.
+- Add or update tests for changes to static assets and keep strict TypeScript checks enabled.
