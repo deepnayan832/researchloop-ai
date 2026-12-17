@@ -100,4 +100,12 @@ test("uses scrypt password hashing for Basic Auth and removes legacy demo artifa
   for (const removedFile of ["liquid-glass-demo.html", "liquid-glass-demo.css", "liquid-glass-demo.js"]) {
     assert.equal(fs.existsSync(path.join(repoRoot, removedFile)), false, `${removedFile} should be removed`);
   }
+
+  const indexHtml = fs.readFileSync(path.join(repoRoot, "index.html"), "utf8");
+  assert.match(indexHtml, /class="avatar avatar-small" aria-hidden="true">RL/);
+  assert.match(indexHtml, /<span class="sr-only"> settings<\/span>/);
+  assert.match(styles3dSource, /\.sidebar-label\s*\{\s*color:\s*#a7b8cc/);
+  const graphJs = fs.readFileSync(path.join(repoRoot, "assets", "neural-graph-3d.js"), "utf8");
+  assert.match(graphJs, /webgl-fallback/);
+  assert.match(graphJs, /aria-pressed/);
 });

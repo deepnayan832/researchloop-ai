@@ -51,7 +51,12 @@
     canvas.setAttribute('aria-hidden', 'true');
     var ctx = canvas.getContext('2d', { alpha: true });
     if (!ctx) {
-      container.hidden = pauseBtn.hidden = resetBtn.hidden = true;
+      pauseBtn.hidden = resetBtn.hidden = true;
+      var fallback = document.createElement('div');
+      fallback.className = 'webgl-fallback';
+      fallback.setAttribute('role', 'status');
+      fallback.textContent = 'Interactive canvas preview is unavailable in this browser context. Use the stage picker below to explore the 7 workflow stages.';
+      container.replaceChildren(fallback);
       return;
     }
     container.replaceChildren(canvas);
@@ -227,6 +232,7 @@
     function syncLoop() {
       pauseBtn.hidden = prefersReducedMotion || constrained;
       pauseBtn.textContent = isPaused ? 'Resume' : 'Pause';
+      pauseBtn.setAttribute('aria-pressed', String(isPaused));
       if (!constrained && isVisible && !document.hidden && !isPaused && !prefersReducedMotion) {
         if (animId === null) animId = requestAnimationFrame(loop);
       } else {
