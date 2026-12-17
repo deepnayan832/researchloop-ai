@@ -205,7 +205,9 @@ async function serveStatic(urlPath: string, response: ServerResponse, root: stri
     "/styles.css",
     "/styles-3d.css",
     "/assets/neural-graph-3d.js",
-    "/assets/research-loop-ai-logo.svg"
+    "/assets/research-loop-ai-logo.svg",
+    "/robots.txt",
+    "/sitemap.xml"
   ]);
   const isArtifact = decoded.startsWith("/artifacts/screenshots/") &&
     /\.(png|jpg|jpeg|webp|md)$/i.test(decoded) && !decoded.includes("..");
@@ -217,7 +219,8 @@ async function serveStatic(urlPath: string, response: ServerResponse, root: stri
     : decoded.endsWith(".js") ? "text/javascript; charset=utf-8"
       : decoded.endsWith(".css") ? "text/css; charset=utf-8"
         : decoded.endsWith(".svg") ? "image/svg+xml"
-          : decoded.endsWith(".md") ? "text/plain; charset=utf-8"
+          : decoded.endsWith(".xml") ? "application/xml; charset=utf-8"
+          : decoded.endsWith(".md") || decoded.endsWith(".txt") ? "text/plain; charset=utf-8"
             : decoded.endsWith(".jpg") || decoded.endsWith(".jpeg") ? "image/jpeg"
               : decoded.endsWith(".webp") ? "image/webp" : "image/png";
   const file = await readFile(fullPath);
