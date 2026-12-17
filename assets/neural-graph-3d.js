@@ -11,6 +11,7 @@
     var container = document.getElementById('neural-nexus-3d');
     if (!container) return;
 
+    var prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     var canvas = document.createElement('canvas');
     canvas.className = 'neural-nexus-canvas';
     canvas.setAttribute('aria-hidden', 'true');
@@ -61,30 +62,32 @@
     window.addEventListener('resize', resize);
     resize();
 
-    function onPointerMove(e) {
-      var clientX = e.touches ? e.touches[0].clientX : e.clientX;
-      var clientY = e.touches ? e.touches[0].clientY : e.clientY;
-      var rect = canvas.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return;
+    if (!prefersReduced) {
+      function onPointerMove(e) {
+        var point = e.touches && e.touches.length ? e.touches[0] : e;
+        if (!point || typeof point.clientX !== 'number') return;
+        var rect = canvas.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return;
 
-      var normX = ((clientX - rect.left) / rect.width) * 2 - 1;
-      var normY = ((clientY - rect.top) / rect.height) * 2 - 1;
+        var normX = ((point.clientX - rect.left) / rect.width) * 2 - 1;
+        var normY = ((point.clientY - rect.top) / rect.height) * 2 - 1;
 
-      targetRotY = normX * 0.55;
-      targetRotX = -normY * 0.35;
-    }
+        targetRotY = normX * 0.55;
+        targetRotX = -normY * 0.35;
+      }
 
-    window.addEventListener('mousemove', onPointerMove, { passive: true });
-    window.addEventListener('touchmove', onPointerMove, { passive: true });
+      window.addEventListener('mousemove', onPointerMove, { passive: true });
+      window.addEventListener('touchmove', onPointerMove, { passive: true });
 
-    if ('IntersectionObserver' in window) {
-      var observer = new IntersectionObserver(function (entries) {
-        isVisible = entries[0].isIntersecting;
-        if (isVisible && !animId) {
-          loop();
-        }
-      }, { threshold: 0.1 });
-      observer.observe(canvas);
+      if ('IntersectionObserver' in window) {
+        var observer = new IntersectionObserver(function (entries) {
+          isVisible = entries[0].isIntersecting;
+          if (isVisible && !animId) {
+            loop();
+          }
+        }, { threshold: 0.1 });
+        observer.observe(canvas);
+      }
     }
 
     function loop() {
@@ -211,20 +214,20 @@
       }
     }
 
-    loop();
+    if (prefersReduced) {
+      render();
+    } else {
+      loop();
+    }
   }
 
-  // 3D Card Tilt Interaction for Panels
+  // Subtle Specular Glare Tracking for Bento Surfaces (without distorting tables/inputs)
   function initCardTilts() {
-    var cards = document.querySelectorAll('.panel, .query-section, .demo-notice, .query-control');
-    var prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var cards = document.querySelectorAll('.panel, .query-section');
+    var prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (prefersReduced) return;
 
     cards.forEach(function (card) {
-      card.addEventListener('mouseenter', function () {
-        card.style.transition = 'transform 0.12s cubic-bezier(0.2, 0, 0, 1)';
-      });
-
       card.addEventListener('mousemove', function (e) {
         var rect = card.getBoundingClientRect();
         if (rect.width <= 0 || rect.height <= 0) return;
@@ -232,17 +235,8 @@
         var x = (e.clientX - rect.left) / rect.width;
         var y = (e.clientY - rect.top) / rect.height;
 
-        var rotX = (0.5 - y) * 8;
-        var rotY = (x - 0.5) * 8;
-
-        card.style.transform = 'perspective(900px) rotateX(' + rotX.toFixed(2) + 'deg) rotateY(' + rotY.toFixed(2) + 'deg) scale3d(1.015, 1.015, 1.015)';
         card.style.setProperty('--card-x', (x * 100).toFixed(1) + '%');
         card.style.setProperty('--card-y', (y * 100).toFixed(1) + '%');
-      });
-
-      card.addEventListener('mouseleave', function () {
-        card.style.transition = 'transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1)';
-        card.style.transform = 'perspective(900px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)';
       });
     });
   }

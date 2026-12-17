@@ -10,8 +10,7 @@ Report suspected vulnerabilities privately through
 [GitHub's private vulnerability reporting](https://github.com/deepnayan832/researchloop-ai/security/advisories/new).
 
 Do not open a public issue, and never paste an API key, session cookie, or
-exported research database into an issue or pull request. Single-maintainer
-project — expect a best-effort response.
+exported research database into an issue or pull request. Include the affected endpoint, steps to reproduce the problem and its impact.
 
 ## Secrets this service needs
 
@@ -55,14 +54,11 @@ SQLite file are git-ignored.
 ## Automated checks
 
 `.github/workflows/security-ci.yml` and `.github/workflows/codeql.yml` run
-security checks. Note that the repository currently has no `LICENSE` file;
-that is a licensing gap, not a vulnerability.
+security checks.
 
-If a workflow fails before any step runs, the cause is at the account level
-rather than in this repository.
+## Security Design Highlights
 
-## Known hardening work in progress
-
-Basic Authentication currently compares the supplied password directly.
-Hardening to a memory-hard verifier is tracked separately; do not rely on the
-password prompt for protection beyond a single trusted operator.
+- **Memory-hard Basic Auth gate:** Production deployments verify `APP_ACCESS_PASSWORD` (minimum 16 characters enforced in `server/config.ts`) using per-process random salt + `scrypt` (`server/http.ts`) with concurrency backpressure and per-IP failed-attempt rate limiting.
+- **Session & CSRF protection:** `HttpOnly`, `SameSite=Strict` (and `Secure` under HTTPS) cookies with strict same-origin validation on `POST`/`DELETE` routes.
+- **Strict security headers:** Content Security Policy (`default-src 'self'; script-src 'self'`), `X-Frame-Options: DENY`, `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy`, and `nosniff`.
+- **SQLite isolation & allowlisted static serving:** Parameterized `node:sqlite` queries and explicit static asset allowlists without arbitrary filesystem traversal.
