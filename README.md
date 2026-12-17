@@ -34,7 +34,7 @@ flowchart LR
   Orch --> DB[("SQLite<br/>node:sqlite")]
 ```
 
-**Flow summary:** Browser requests enter through `server/http.ts` with CSP headers, optional `scrypt`-backed Basic Auth, session cookies, and rate limiters; the orchestrator coordinates planning, source retrieval, primary-source evidence classification, critic scoring, bounded retries, final synthesis, and SQLite persistence while streaming stage events over Server-Sent Events (SSE).
+The browser sends queries to the server over HTTP. Each query is planned, researched with configured providers, converted into cited evidence, analyzed and critiqued. Unresolved gaps trigger bounded retries. The final report identifies any remaining limitations. Runs are stored in SQLite and progress streams to the browser over Server-Sent Events (SSE).
 
 ---
 
