@@ -67,8 +67,10 @@
 
     function onPointerMove(e) {
       if (motionQuery && motionQuery.matches) return;
-      var clientX = e.touches ? e.touches[0].clientX : e.clientX;
-      var clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      var point = e.touches ? e.touches[0] : e;
+      if (!point || typeof point.clientX !== 'number') return;
+      var clientX = point.clientX;
+      var clientY = point.clientY;
       var rect = canvas.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
 
