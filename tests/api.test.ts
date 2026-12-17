@@ -134,6 +134,13 @@ test("serves the dashboard surface stylesheet", async (t) => {
   const stylesheet = await fetch(base + "/styles-3d.css");
   assert.equal(stylesheet.status, 200);
   assert.match(stylesheet.headers.get("content-type") || "", /^text\/css/);
+
+  const neuralScript = await fetch(base + "/assets/neural-graph-3d.js");
+  assert.equal(neuralScript.status, 200);
+  assert.match(neuralScript.headers.get("content-type") || "", /^text\/javascript/);
+
+  const removedDemo = await fetch(base + "/liquid-glass-demo.html");
+  assert.equal(removedDemo.status, 404);
 });
 
 
