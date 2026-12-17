@@ -22,3 +22,5 @@ Thank you for helping improve ResearchLoop AI.
 - Keep changes focused and preserve the evidence-first design principles (`DATA NOT AVAILABLE` when unverified).
 - Add tests under `tests/` and/or evaluation fixtures under `evaluation/cases/` when changing server, provider, or verification logic.
 - Update `README.md` if endpoints, scripts, or environment variables change.
+- Never fabricate market data, citations, or evaluation scores.
+- Add or update tests for changes to static assets and keep strict TypeScript checks enabled.

@@ -1,7 +1,7 @@
 # ResearchLoop AI
 
 [![Node.js >= 22.13](https://img.shields.io/badge/Node.js-%3E%3D22.13-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![SQLite](https://img.shields.io/badge/SQLite-node%3Asqlite-003B57?logo=sqlite&logoColor=white)](https://nodejs.org/api/sqlite.html)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
@@ -9,11 +9,13 @@ Evidence-first multi-stage verification workflow and live web workspace for rese
 
 ---
 
+[Static workspace preview](https://deepnayan832.github.io/researchloop-ai/) · Start the Node server to run research and save results.
+
 ## Overview
 
 **ResearchLoop AI** refuses to fabricate investment conclusions or fill missing evidence with plausible claims. Every research run decomposes a question into atomic sub-questions, retrieves sources, classifies primary vs. secondary evidence, scores completeness against an explicit critic gate (passing threshold: `85`, maximum `4` iterations), performs targeted retries only for unanswered required gaps, and outputs either a cited synthesis or an explicit `LIMITED` / `DATA NOT AVAILABLE` report.
 
-When LLM or search API keys are absent, the UI operates in an honest offline demo mode backed by local fixtures and real SQLite persistence without making fabricated external calls.
+When providers are unavailable, research reports identify missing evidence and limitations. The static preview has no backend.
 
 ---
 
@@ -44,7 +46,7 @@ The browser sends queries to the server over HTTP. Each query is planned, resear
 - **Strict Source Verification:** Tracks canonical URLs, deduplicates identical claims while preserving distinct publisher counts, flags stale evidence, and distinguishes `FACT`, `INFERENCE`, `ASSUMPTION`, and `UNKNOWN`.
 - **Quality Gate & Bounded Retries:** Enforces `PASS_SCORE = 85` and `MAX_ITERATIONS = 4`; unresolved required evidence produces a transparent `LIMITED` report instead of speculation.
 - **Live SSE Streaming & Persistence:** Streams real-time stage transitions (`plan`, `research`, `evidence`, `analysis`, `critique`, `retry`, `finalize`) and persists runs, sources, evidence, iterations, and watchlists in `node:sqlite`.
-- **Production Security Controls:** Memory-hard `scrypt` Basic Auth validation with concurrency limiting (`503` backpressure above 4 concurrent validations), sliding-window per-IP rate limiting, strict Content Security Policy, `HttpOnly` `SameSite=Lax` session cookies, and same-origin write checks.
+- **Production Security Controls:** Memory-hard `scrypt` Basic Auth validation with concurrency limiting (`503` backpressure above 4 concurrent validations), sliding-window per-IP rate limiting, strict Content Security Policy, `HttpOnly` `SameSite=Strict` session cookies, and same-origin write checks.
 - **Deterministic Evaluation Harness:** Ships with 12 JSON evaluation cases covering missing evidence, conflicting disclosures, stale data, primary-source requirements, provider failures, and retry caps.
 
 ---
@@ -146,13 +148,6 @@ npm run build
 npm test
 npm run evaluate
 ```
-
-Latest verified local results:
-
-- `npm run build` (`tsc -p tsconfig.json`): compiles cleanly with zero TypeScript errors.
-- `npm test`: **24 / 24** tests passing across `tests/api.test.ts`, `tests/database.test.ts`, `tests/evaluation.test.ts`, `tests/orchestrator.test.ts`, and `tests/providers.test.ts`.
-- `npm run evaluate`: **12 / 12** deterministic evaluation cases passing.
-- `npm audit --audit-level=high`: **0** high or critical vulnerabilities.
 
 ---
 
