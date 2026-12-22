@@ -62,12 +62,12 @@ const sidebarServerDot = document.getElementById('sidebar-server-dot');
 function setBackendStatus(available) {
   state.backendAvailable = available;
   const status = available ? 'connected' : 'offline';
-  const label = available ? 'Backend connected' : 'Backend unavailable';
+  const label = available ? 'Backend connected' : 'Preview mode';
   if (backendStatus) backendStatus.dataset.status = status;
   if (backendStatusLabel) backendStatusLabel.textContent = label;
   if (sidebarServerStatus) sidebarServerStatus.textContent = available
     ? state.providerHealth.database === 'healthy' ? 'SQLite · connected' : 'Server connected'
-    : 'Backend unavailable';
+    : 'Preview mode';
   if (sidebarServerDot) {
     sidebarServerDot.dataset.status = status;
     sidebarServerDot.title = label;
@@ -258,14 +258,14 @@ function renderOverview() {
   const disabled = state.isRunning || !state.backendAvailable ? ' disabled' : '';
   const backendMessage = state.backendAvailable
     ? state.providerHealth.database === 'healthy' ? 'Runs and watchlist are saved in SQLite. Provider availability is shown in Settings.' : 'Backend connected; database health needs attention. See Settings for provider status.'
-    : 'Backend is unavailable. Start the local server to run research.';
+    : 'Preview mode. Start the local server for live research.';
   const latestPanel = latest
     ? '<div class="panel-content"><div class="run-detail-head"><div><strong>' + (latest.isDemo ? escapeHtml(latest.label) : 'Research request') + '</strong><span>' + escapeHtml(latest.exchange || 'NSE / BSE') + ' · ' + statusText(latest) + '</span></div><span class="run-detail-date">' + (latest.isDemo ? 'No live data' : displayTime(latest)) + '</span></div>' +
       '<p class="run-question">' + escapeHtml(latest.query) + '</p><div class="iteration-label"><span>Iteration ' + (latest.iterationCount == null ? 1 : latest.iterationCount) + ' of ' + MAX_ITERATIONS + '</span><span>' + (latest.status === 'running' ? 'Research in progress' : latest.isDemo ? 'Example only' : String(latest.status).toUpperCase()) + '</span></div>' +
       timelineMarkup(latest) + '<button class="button button-primary panel-full-button" type="button" data-open-report="' + escapeHtml(latest.id) + '">Open report ' + icon('arrow') + '</button></div>'
     : '<div class="panel-content"><div class="panel-empty-state latest-empty"><span class="empty-icon">' + icon('clock') + '</span><strong>No recent research run</strong><p>Start a research loop above to see its live status and report here.</p></div></div>';
-  return '<div class="overview-hero-grid">' +
-    '<section class="query-section"><h1>Research Indian equities</h1><p class="section-subtitle">Ask about an NSE or BSE listing. Review the sources, what they support and what remains unknown.</p>' +
+  return '<div class="overview-hero-grid" id="overview">' +
+    '<section class="query-section"><h1>Research Indian <em>equities</em></h1><p class="section-subtitle">Ask about an NSE or BSE company. Trace each finding to its source.</p>' +
     '<form id="research-form" class="query-form">' +
     '<label class="query-control"><span class="sr-only">Research question</span>' + icon('search') + '<textarea id="research-query" name="query" aria-describedby="query-error" minlength="12" maxlength="2000" required placeholder="What changed in the latest earnings report?"></textarea></label>' +
     '<label class="query-select-wrap"><span class="sr-only">Exchange</span><select class="query-select" id="research-exchange" name="exchange"><option value="NSE">NSE</option><option value="BSE">BSE</option><option value="NSE / BSE">NSE / BSE</option></select></label>' +
@@ -273,7 +273,7 @@ function renderOverview() {
     '<div class="query-footnote"><span>' + backendMessage + '</span><span class="query-error" id="query-error" aria-live="polite"></span></div>' +
     (state.backendAvailable
       ? '<button class="button button-quiet" type="button" data-view="settings">Check research providers ' + icon('arrow') + '</button>'
-      : '<button class="button button-quiet" type="button" data-open-report="' + DEMO_RUN.id + '">Explore an example report ' + icon('arrow') + '</button>') +
+      : '<button class="button button-quiet sample-action" type="button" data-open-report="' + DEMO_RUN.id + '">Open sample report ' + icon('arrow') + '</button>') +
     '</section>' +
     '<aside class="nexus-panel" aria-labelledby="stage-title">' +
     '<div class="nexus-head"><h2 class="nexus-title" id="stage-title">How the loop works</h2>' +
@@ -305,8 +305,10 @@ function renderWatchlist() {
     return '<tr><td><span class="watchlist-symbol">' + escapeHtml(item.symbol) + '</span></td><td>' + escapeHtml(item.exchange) + '</td><td><span class="status-chip status-demo">Listing not verified</span></td><td><button class="button button-quiet" type="button" data-remove-watch="' + index + '">Remove</button></td></tr>';
   }).join('');
   const table = state.watchlist.length ? '<div class="table-scroll" role="region" aria-label="Watchlist table" tabindex="0"><table class="data-table watchlist-table"><thead><tr><th scope="col">Symbol</th><th scope="col">Exchange</th><th scope="col">Listing status</th><th scope="col"><span class="sr-only">Remove symbol</span></th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '<div class="panel-empty-state watchlist-empty"><span class="empty-icon">' + icon('chart') + '</span><strong>Your watchlist is empty</strong><p>Add a symbol to save it in the server database. Exchange listing and market data are not implied.</p></div>';
-  return '<div class="page-head"><div><h1>Watchlist</h1><p>Keep research targets in one place. Market data requires a live source connection.</p></div><form class="watchlist-form" id="watchlist-form"><label class="sr-only" for="watch-symbol">Company symbol</label><input id="watch-symbol" name="symbol" maxlength="20" placeholder="Add NSE / BSE symbol" required /><button class="button button-primary" type="submit">' + icon('plus') + ' Add symbol</button></form></div>' +
-    '<div class="demo-notice compact page-intro-notice">' + icon('info') + '<div><strong>Watchlist is server-saved</strong><p>Symbols persist in SQLite. Adding a symbol does not verify that it is listed on NSE or BSE.</p></div></div>' +
+  return '<div class="page-head"><div><h1>Watchlist</h1><p>Keep research targets in one place. Market data requires a live source connection.</p></div><form class="watchlist-form" id="watchlist-form"' + (state.backendAvailable ? '' : ' hidden') + '><label class="sr-only" for="watch-symbol">Company symbol</label><input id="watch-symbol" name="symbol" maxlength="20" placeholder="Add NSE / BSE symbol" required /><button class="button button-primary" type="submit">' + icon('plus') + ' Add symbol</button></form></div>' +
+    '<div class="demo-notice compact page-intro-notice">' + icon('info') + (state.backendAvailable
+      ? '<div><strong>Saved on this server</strong><p>Adding a symbol does not verify its listing.</p></div>'
+      : '<div><strong>Preview mode</strong><p>Start the local server to save symbols in SQLite.</p></div>') + '</div>' +
     '<section class="panel list-panel"><div class="panel-head"><h2 class="section-title" id="saved-symbols-heading" tabindex="-1">Saved symbols</h2><span class="panel-head-meta">' + state.watchlist.length + ' item' + (state.watchlist.length === 1 ? '' : 's') + '</span></div>' + table + '</section>';
 }
 
@@ -902,7 +904,7 @@ function applyTheme(theme) {
   const next = theme === 'light' ? 'light' : 'dark';
   document.documentElement.dataset.theme = next;
   const metaTheme = document.querySelector('meta[name="theme-color"]');
-  if (metaTheme) metaTheme.setAttribute('content', next === 'light' ? '#f8fafc' : '#080d16');
+  if (metaTheme) metaTheme.setAttribute('content', next === 'light' ? '#f8fafc' : '#0b0814');
   try { window.localStorage.setItem('researchloop-theme', next); } catch (e) {}
   const toggle = document.getElementById('theme-toggle');
   const label = document.getElementById('theme-toggle-label');
@@ -932,7 +934,7 @@ if (themeToggleButton) {
 })();
 
 async function bootstrap() {
-  if (window.location.hostname.endsWith('github.io')) {
+  if (window.location.hostname.endsWith('.github.io') || window.location.pathname === '/researchloop-ai/') {
     state.providerHealth = {};
     setBackendStatus(false);
     renderApp();
