@@ -131,7 +131,7 @@ function isSameOrigin(request: IncomingMessage, config: AppConfig): boolean {
 
 async function readJson(request: IncomingMessage): Promise<Record<string, unknown>> {
   const contentType = request.headers["content-type"] || "";
-  if (!contentType.toLowerCase().includes("application/json")) throw new HttpError(415, "Content-Type must be application/json.");
+  if (contentType.split(";", 1)[0]!.trim().toLowerCase() !== "application/json") throw new HttpError(415, "Content-Type must be application/json.");
   const contentLength = Number(request.headers["content-length"] || 0);
   if (contentLength > MAX_BODY_BYTES) throw new HttpError(413, "Request body is too large.");
   const chunks: Buffer[] = [];
@@ -183,13 +183,14 @@ function publicExport(run: ResearchRun): Record<string, unknown> {
 }
 
 function setSecurityHeaders(response: ServerResponse, secureTransport: boolean): void {
+  response.setHeader("X-Robots-Tag", "noindex, nofollow");
   response.setHeader("X-Content-Type-Options", "nosniff");
   response.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   response.setHeader("X-Frame-Options", "DENY");
   response.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");
   response.setHeader("Cross-Origin-Opener-Policy", "same-origin");
   response.setHeader("Cross-Origin-Resource-Policy", "same-origin");
-  const policy = "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'";
+  const policy = "default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self' data:; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'";
   response.setHeader("Content-Security-Policy", secureTransport ? policy + "; upgrade-insecure-requests" : policy);
   if (secureTransport) response.setHeader("Strict-Transport-Security", "max-age=31536000");
 }

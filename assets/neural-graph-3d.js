@@ -1,288 +1,379 @@
 /**
- * 3D Autonomous Research Neural Nexus & Knowledge Graph
- * Zero-dependency 3D projected canvas with delta-time animation,
- * tab-visibility & viewport pausing, adaptive DPR, and reduced-motion support.
+ * Research workflow explorer
+ * Canvas projection with HiDPI scaling, reduced-motion support, keyboard rotation,
+ * tab visibility pause, IntersectionObserver suspension, and clean teardown.
  */
-
 (function () {
   'use strict';
 
-  function initNeuralNexus3D() {
+  var activeCleanup = null;
+  var activeIndex = 0;
+  var isPaused = false;
+  var stages = [
+    ['Plan', 'Break a company question into smaller questions that sources can answer.'],
+    ['Research', 'Search the web, news and available market data for relevant sources.'],
+    ['Evidence', 'Group repeated claims while keeping links to their original sources.'],
+    ['Analysis', 'Separate supported observations from interpretations and unknowns.'],
+    ['Critique', 'Check citations, conflicts and missing answers before accepting a report.'],
+    ['Retry', 'Search again for unresolved questions within the remaining budget.'],
+    ['Finalize', 'Summarize supported findings or explain why the run is limited.']
+  ];
+
+  function mountNeuralNexus() {
+    if (typeof activeCleanup === 'function') {
+      activeCleanup();
+      activeCleanup = null;
+    }
+
     var container = document.getElementById('neural-nexus-3d');
     if (!container) return;
 
+    var picker = document.getElementById('stage-picker');
+    var description = document.getElementById('stage-description');
+    var pauseBtn = document.getElementById('nexus-pause-btn');
+    var resetBtn = document.getElementById('nexus-reset-btn');
+    stages.forEach(function (stage, index) {
+      picker.add(new Option((index + 1) + '. ' + stage[0], String(index)));
+    });
+    function updateStage() {
+      picker.selectedIndex = activeIndex;
+      description.textContent = stages[activeIndex][1];
+    }
+    updateStage();
+    picker.onchange = function () {
+      activeIndex = picker.selectedIndex;
+      updateStage();
+      if (ctx) render();
+    };
+
     var canvas = document.createElement('canvas');
     canvas.className = 'neural-nexus-canvas';
-    canvas.setAttribute('role', 'img');
-    canvas.setAttribute('aria-label', 'Interactive 3D knowledge graph showing the ResearchLoop AI verification stages');
-    container.appendChild(canvas);
-
+    canvas.setAttribute('aria-hidden', 'true');
     var ctx = canvas.getContext('2d', { alpha: true });
-    if (!ctx) return;
+    if (!ctx) {
+      if (pauseBtn) pauseBtn.hidden = true;
+      if (resetBtn) resetBtn.hidden = true;
+      var fallback = document.createElement('div');
+      fallback.className = 'webgl-fallback';
+      fallback.setAttribute('role', 'status');
+      fallback.textContent = 'Interactive canvas preview is unavailable in this browser context. Use the stage picker below to explore the 7 workflow stages.';
+      container.replaceChildren(fallback);
+      return;
+    }
+    container.replaceChildren(canvas);
+    var constrained = window.matchMedia('(pointer: coarse)').matches ||
+      navigator.hardwareConcurrency <= 2 || Boolean(navigator.connection && navigator.connection.saveData);
+    var motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    var prefersReducedMotion = Boolean(motionQuery && motionQuery.matches);
 
     var animId = null;
     var isVisible = true;
-    var rotX = 0.2;
-    var rotY = 0.3;
-    var targetRotX = 0.2;
-    var targetRotY = 0.3;
+    var isDragging = false;
+    var prevPointer = { x: 0, y: 0 };
+    var rotX = 0.24;
+    var rotY = 0.68;
+    var targetRotX = 0.24;
+    var targetRotY = 0.68;
     var time = 0;
-    var lastTimestamp = 0;
+    var lastFrame = 0;
 
-    var motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
-
-    var nodes = [
-      { id: 'core', label: 'Forensic Core', x: 0, y: 0, z: 0, radius: 18, color: '#34d399', isCore: true },
-      { id: 'filings', label: 'Filing Ingestion', x: -85, y: -45, z: 50, radius: 10, color: '#60a5fa' },
-      { id: 'sentiment', label: 'Transcript Signals', x: 80, y: -50, z: -40, radius: 9, color: '#a78bfa' },
-      { id: 'verifier', label: 'Hypothesis Verifier', x: 95, y: 40, z: 45, radius: 11, color: '#38bdf8' },
-      { id: 'governance', label: 'Governance Audit', x: -75, y: 55, z: -35, radius: 9, color: '#f472b6' },
-      { id: 'watchlist', label: 'Live Telemetry', x: 0, y: -85, z: -20, radius: 8, color: '#fbbf24' },
-      { id: 'evidence', label: 'Evidence Calibration', x: 10, y: 80, z: 25, radius: 10, color: '#4ade80' }
-    ];
-
-    var edges = [
-      [0, 1], [0, 2], [0, 3], [0, 4], [0, 5], [0, 6],
-      [1, 4], [2, 3], [5, 2], [6, 3]
-    ];
-
-    function shouldAnimate() {
-      return isVisible && !document.hidden && !(motionQuery && motionQuery.matches);
-    }
+    // The dashed return edge represents a possible retry, not a running job.
+    var nodes = stages.map(function (stage, index) {
+      var angle = index * 2 * Math.PI / stages.length - Math.PI / 2;
+      return {
+        label: stage[0], x: 106 * Math.cos(angle), y: 86 * Math.sin(angle),
+        z: 42 * Math.sin(2 * angle), radius: 11,
+        color: index === 5 ? '#fbbf24' : index === 4 ? '#c4b5fd' : '#5eead4'
+      };
+    });
+    var edges = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 1], [4, 6]];
 
     function resize() {
-      var lowPower = window.innerWidth < 640 || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4);
-      var dpr = Math.min(window.devicePixelRatio || 1, lowPower ? 1.5 : 2);
+      var dpr = Math.min(window.devicePixelRatio || 1, constrained ? 1 : 2);
       var width = container.clientWidth || 320;
-      var height = container.clientHeight || 280;
+      var height = container.clientHeight || 220;
 
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
-      canvas.style.width = width + 'px';
-      canvas.style.height = height + 'px';
+      canvas.style.width = '100%';
+      canvas.style.height = '100%';
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       render();
     }
 
-    function onPointerMove(e) {
-      if (motionQuery && motionQuery.matches) return;
-      var point = e.touches ? e.touches[0] : e;
-      if (!point || typeof point.clientX !== 'number') return;
-      var clientX = point.clientX;
-      var clientY = point.clientY;
-      var rect = canvas.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return;
-
-      var normX = ((clientX - rect.left) / rect.width) * 2 - 1;
-      var normY = ((clientY - rect.top) / rect.height) * 2 - 1;
-
-      targetRotY = Math.max(-1, Math.min(1, normX)) * 0.55;
-      targetRotX = -Math.max(-1, Math.min(1, normY)) * 0.35;
-    }
-
-    function stopLoop() {
-      if (animId !== null) {
-        cancelAnimationFrame(animId);
-        animId = null;
-      }
-    }
-
-    function syncAnimation() {
-      if (shouldAnimate()) {
-        if (animId === null) {
-          lastTimestamp = performance.now();
-          animId = requestAnimationFrame(loop);
-        }
-      } else {
-        stopLoop();
-        render();
-      }
-    }
-
-    function loop(now) {
-      if (!shouldAnimate()) {
-        stopLoop();
-        return;
-      }
-
-      var dt = Math.min(Math.max((now - lastTimestamp) / 1000, 0), 0.1);
-      lastTimestamp = now;
-
-      time += dt * 1.2;
-      rotX += (targetRotX - rotX) * Math.min(1, dt * 5);
-      rotY += (targetRotY - rotY) * Math.min(1, dt * 5);
-      rotY += dt * 0.36;
-
-      render();
-      animId = requestAnimationFrame(loop);
-    }
-
-    function render() {
-      var width = parseFloat(canvas.style.width) || 320;
-      var height = parseFloat(canvas.style.height) || 280;
+    function projectNodes(width, height) {
       var cx = width / 2;
       var cy = height / 2;
-
-      ctx.clearRect(0, 0, width, height);
-
       var cosY = Math.cos(rotY);
       var sinY = Math.sin(rotY);
       var cosX = Math.cos(rotX);
       var sinX = Math.sin(rotX);
-      var fov = 320;
-
+      var fov = 300;
       var projected = [];
+
       for (var i = 0; i < nodes.length; i++) {
         var n = nodes[i];
-        var dy = n.isCore ? 0 : Math.sin(time * 2 + i) * 6;
-
+        var dy = Math.sin(time * 2 + i) * 3;
         var x1 = n.x * cosY + n.z * sinY;
         var y1 = n.y + dy;
         var z1 = -n.x * sinY + n.z * cosY;
-
         var y2 = y1 * cosX - z1 * sinX;
         var z2 = y1 * sinX + z1 * cosX;
-
-        var scale = fov / (fov + z2 + 150);
+        var scale = Math.min(1.05, width / 252, height / 234) * fov / (fov + z2);
         projected.push({
-          id: n.id,
+          idx: i,
           label: n.label,
           px: cx + x1 * scale,
           py: cy + y2 * scale,
           depth: z2,
           scale: scale,
           radius: n.radius * scale,
-          color: n.color,
-          isCore: n.isCore
+          color: n.color
         });
       }
+      return projected;
+    }
+
+    function render() {
+      var width = container.clientWidth || 320;
+      var height = container.clientHeight || 220;
+      ctx.clearRect(0, 0, width, height);
+
+      var projected = projectNodes(width, height);
 
       ctx.save();
       for (var e = 0; e < edges.length; e++) {
         var p1 = projected[edges[e][0]];
         var p2 = projected[edges[e][1]];
         if (!p1 || !p2) continue;
-
-        var edgeAlpha = Math.max(0.14, Math.min(0.55, (p1.scale + p2.scale) * 0.3));
-        ctx.strokeStyle = 'rgba(52, 211, 153, ' + edgeAlpha + ')';
-        ctx.lineWidth = Math.max(0.8, 1.6 * ((p1.scale + p2.scale) / 2));
+        var edgeAlpha = Math.max(0.18, Math.min(0.6, (p1.scale + p2.scale) * 0.34));
+        ctx.setLineDash(e === 6 ? [4, 4] : []);
+        ctx.strokeStyle = e === 6 ? '#fbbf24' : 'rgba(94, 234, 212, ' + edgeAlpha.toFixed(2) + ')';
+        ctx.lineWidth = Math.max(1, 1.5 * ((p1.scale + p2.scale) / 2));
         ctx.beginPath();
         ctx.moveTo(p1.px, p1.py);
         ctx.lineTo(p2.px, p2.py);
         ctx.stroke();
 
-        if (!(motionQuery && motionQuery.matches)) {
-          var pulseT = (time * 0.8 + e * 0.3) % 1;
-          var pulseX = p1.px + (p2.px - p1.px) * pulseT;
-          var pulseY = p1.py + (p2.py - p1.py) * pulseT;
-
-          ctx.fillStyle = '#6ee7b7';
+        if (!prefersReducedMotion && !isPaused && !constrained) {
+          var pulseT = (time * 0.75 + e * 0.29) % 1;
+          ctx.fillStyle = '#a7f3d0';
           ctx.beginPath();
-          ctx.arc(pulseX, pulseY, 2 * p1.scale, 0, Math.PI * 2);
+          ctx.arc(p1.px + (p2.px - p1.px) * pulseT, p1.py + (p2.py - p1.py) * pulseT, 2.2 * p1.scale, 0, Math.PI * 2);
           ctx.fill();
         }
       }
       ctx.restore();
 
       var sorted = projected.slice().sort(function (a, b) { return b.depth - a.depth; });
-
       for (var j = 0; j < sorted.length; j++) {
         var pt = sorted[j];
         if (pt.scale <= 0) continue;
 
         ctx.save();
         ctx.shadowColor = pt.color;
-        ctx.shadowBlur = pt.isCore ? 28 * pt.scale : 14 * pt.scale;
+        ctx.shadowBlur = pt.idx === activeIndex ? 18 : 0;
 
         var grad = ctx.createRadialGradient(pt.px - pt.radius * 0.3, pt.py - pt.radius * 0.3, 1, pt.px, pt.py, pt.radius);
         grad.addColorStop(0, '#ffffff');
-        grad.addColorStop(0.4, pt.color);
-        grad.addColorStop(1, 'rgba(15, 23, 42, 0.82)');
+        grad.addColorStop(0.45, pt.color);
+        grad.addColorStop(1, 'rgba(15, 23, 42, 0.9)');
 
         ctx.fillStyle = grad;
         ctx.beginPath();
         ctx.arc(pt.px, pt.py, pt.radius, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
-        ctx.lineWidth = 1;
+        ctx.strokeStyle = pt.idx === activeIndex ? '#ffffff' : 'rgba(255, 255, 255, 0.45)';
+        ctx.lineWidth = pt.idx === activeIndex ? 1.8 : 1;
         ctx.stroke();
         ctx.restore();
 
-        if (pt.scale > 0.82) {
+        if (pt.idx === activeIndex) {
           ctx.save();
-          ctx.font = '10px Inter, system-ui, sans-serif';
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+          ctx.font = '600 13px system-ui, sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillText(pt.label, pt.px, pt.py + pt.radius + 12);
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = 'rgba(8, 13, 22, 0.9)';
+          var x = Math.min(width - 40, Math.max(40, pt.px));
+          var y = pt.py > height - 32 ? pt.py - pt.radius - 9 : pt.py + pt.radius + 16;
+          ctx.strokeText(pt.label, x, y);
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillText(pt.label, x, y);
           ctx.restore();
         }
       }
     }
 
-    window.addEventListener('resize', resize);
-    window.addEventListener('mousemove', onPointerMove, { passive: true });
-    window.addEventListener('touchmove', onPointerMove, { passive: true });
-    document.addEventListener('visibilitychange', syncAnimation);
-    if (motionQuery && motionQuery.addEventListener) {
-      motionQuery.addEventListener('change', syncAnimation);
+    function stopLoop() {
+      lastFrame = 0;
+      if (animId !== null) {
+        cancelAnimationFrame(animId);
+        animId = null;
+      }
     }
 
-    if ('IntersectionObserver' in window) {
-      var observer = new IntersectionObserver(function (entries) {
-        if (!entries[0]) return;
-        isVisible = entries[0].isIntersecting;
-        syncAnimation();
-      }, { threshold: 0.1 });
-      observer.observe(canvas);
+    function loop(now) {
+      if (!isVisible || document.hidden || isPaused || prefersReducedMotion) {
+        animId = null;
+        render();
+        return;
+      }
+      var elapsed = lastFrame ? Math.min(now - lastFrame, 64) : 16;
+      lastFrame = now;
+      time += elapsed / 1000;
+      if (!isDragging) targetRotY += elapsed * 0.00016;
+      rotX += (targetRotX - rotX) * 0.08;
+      rotY += (targetRotY - rotY) * 0.08;
+      render();
+      animId = requestAnimationFrame(loop);
     }
+
+    function syncLoop() {
+      pauseBtn.hidden = prefersReducedMotion || constrained;
+      pauseBtn.textContent = isPaused ? 'Resume' : 'Pause';
+      pauseBtn.setAttribute('aria-pressed', String(isPaused));
+      if (!constrained && isVisible && !document.hidden && !isPaused && !prefersReducedMotion) {
+        if (animId === null) animId = requestAnimationFrame(loop);
+      } else {
+        stopLoop();
+        render();
+      }
+    }
+
+    function onPointerDown(e) {
+      if (e.button !== 0) return;
+      isDragging = true;
+      container.setPointerCapture(e.pointerId);
+      prevPointer = { x: e.clientX, y: e.clientY };
+      var rect = canvas.getBoundingClientRect();
+      var clickX = e.clientX - rect.left;
+      var clickY = e.clientY - rect.top;
+      var projected = projectNodes(container.clientWidth || 320, container.clientHeight || 220);
+      var closest = -1;
+      var bestDist = 28;
+      for (var i = 0; i < projected.length; i++) {
+        var d = Math.hypot(projected[i].px - clickX, projected[i].py - clickY);
+        if (d < bestDist) {
+          bestDist = d;
+          closest = i;
+        }
+      }
+      if (closest >= 0) {
+        activeIndex = closest;
+        updateStage();
+        render();
+      }
+    }
+
+    function onPointerMove(e) {
+      var rect = canvas.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      if (isDragging) {
+        targetRotY += (e.clientX - prevPointer.x) * 0.01;
+        targetRotX += (e.clientY - prevPointer.y) * 0.01;
+        prevPointer = { x: e.clientX, y: e.clientY };
+        if (isPaused || prefersReducedMotion || constrained) {
+          rotX = targetRotX;
+          rotY = targetRotY;
+          render();
+        }
+      } else if (!prefersReducedMotion && !isPaused && !constrained) {
+        var nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        var ny = ((e.clientY - rect.top) / rect.height) * 2 - 1;
+        targetRotX = 0.22 - ny * 0.25;
+        targetRotY += nx * 0.01;
+      }
+    }
+
+    function onPointerUp() {
+      isDragging = false;
+    }
+
+    function onKeyDown(e) {
+      if (e.key === 'ArrowLeft') { e.preventDefault(); targetRotY -= 0.2; }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); targetRotY += 0.2; }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); targetRotX -= 0.15; }
+      else if (e.key === 'ArrowDown') { e.preventDefault(); targetRotX += 0.15; }
+      else if (e.key.toLowerCase() === 'r' || e.key === '0') {
+        e.preventDefault();
+        targetRotX = 0.24;
+        targetRotY = 0.68;
+        activeIndex = 0;
+      } else {
+        return;
+      }
+      rotX = targetRotX;
+      rotY = targetRotY;
+      updateStage();
+      render();
+    }
+
+    function onPauseClick() {
+      isPaused = !isPaused;
+      syncLoop();
+    }
+
+    function onResetClick() {
+      targetRotX = 0.24;
+      targetRotY = 0.68;
+      rotX = 0.24;
+      rotY = 0.68;
+      activeIndex = 0;
+      updateStage();
+      render();
+    }
+
+    function onMotionChange(e) {
+      prefersReducedMotion = e.matches;
+      syncLoop();
+    }
+
+    var resizeObserver = typeof ResizeObserver !== 'undefined'
+      ? new ResizeObserver(function () { resize(); })
+      : null;
+    resizeObserver && resizeObserver.observe(container);
+
+    var intersectionObserver = typeof IntersectionObserver !== 'undefined'
+      ? new IntersectionObserver(function (entries) {
+          isVisible = Boolean(entries[0] && entries[0].isIntersecting);
+          syncLoop();
+        }, { threshold: 0.05 })
+      : null;
+    intersectionObserver && intersectionObserver.observe(canvas);
+
+    container.addEventListener('pointerdown', onPointerDown);
+    container.addEventListener('pointermove', onPointerMove, { passive: true });
+    container.addEventListener('pointerup', onPointerUp);
+    container.addEventListener('pointercancel', onPointerUp);
+    container.addEventListener('keydown', onKeyDown);
+    document.addEventListener('visibilitychange', syncLoop);
+    window.addEventListener('resize', resize);
+    motionQuery && motionQuery.addEventListener && motionQuery.addEventListener('change', onMotionChange);
+    pauseBtn && pauseBtn.addEventListener('click', onPauseClick);
+    resetBtn && resetBtn.addEventListener('click', onResetClick);
 
     resize();
-    syncAnimation();
+    syncLoop();
+
+    activeCleanup = function () {
+      stopLoop();
+      resizeObserver && resizeObserver.disconnect();
+      intersectionObserver && intersectionObserver.disconnect();
+      container.removeEventListener('pointerdown', onPointerDown);
+      container.removeEventListener('pointermove', onPointerMove);
+      container.removeEventListener('pointerup', onPointerUp);
+      container.removeEventListener('pointercancel', onPointerUp);
+      container.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('visibilitychange', syncLoop);
+      window.removeEventListener('resize', resize);
+      motionQuery && motionQuery.removeEventListener && motionQuery.removeEventListener('change', onMotionChange);
+      pauseBtn && pauseBtn.removeEventListener('click', onPauseClick);
+      resetBtn && resetBtn.removeEventListener('click', onResetClick);
+    };
   }
 
-  function initCardTilts() {
-    var cards = document.querySelectorAll('.panel, .query-section, .demo-notice, .query-control');
-    var motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
-    if (motionQuery && motionQuery.matches) return;
+  window.ResearchLoop3D = { mount: mountNeuralNexus };
 
-    cards.forEach(function (card) {
-      card.addEventListener('mouseenter', function () {
-        if (motionQuery && motionQuery.matches) return;
-        card.style.transition = 'transform 0.12s cubic-bezier(0.2, 0, 0, 1)';
-      });
-
-      card.addEventListener('mousemove', function (e) {
-        if (motionQuery && motionQuery.matches) return;
-        var rect = card.getBoundingClientRect();
-        if (rect.width <= 0 || rect.height <= 0) return;
-
-        var x = (e.clientX - rect.left) / rect.width;
-        var y = (e.clientY - rect.top) / rect.height;
-
-        var rotX = (0.5 - y) * 8;
-        var rotY = (x - 0.5) * 8;
-
-        card.style.transform = 'perspective(900px) rotateX(' + rotX.toFixed(2) + 'deg) rotateY(' + rotY.toFixed(2) + 'deg) scale3d(1.015, 1.015, 1.015)';
-        card.style.setProperty('--card-x', (x * 100).toFixed(1) + '%');
-        card.style.setProperty('--card-y', (y * 100).toFixed(1) + '%');
-      });
-
-      card.addEventListener('mouseleave', function () {
-        card.style.transition = 'transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1)';
-        card.style.transform = 'perspective(900px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)';
-      });
-    });
-  }
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function () {
-      initNeuralNexus3D();
-      initCardTilts();
-    });
-  } else {
-    initNeuralNexus3D();
-    initCardTilts();
-  }
 })();

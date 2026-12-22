@@ -233,7 +233,7 @@ function runRow(run) {
   const id = escapeHtml(run.id);
   const query = escapeHtml(run.query);
   const exchange = escapeHtml(run.exchange || 'NSE / BSE');
-  return '<tr><td><button class="table-open" type="button" data-open-report="' + id + '">' + (run.isDemo ? escapeHtml(run.label) : 'Research request') + '</button><span class="company-symbol">' + exchange + (run.isDemo ? ' · sample' : '') + '</span></td><td class="question-cell">' + query + '</td><td><span class="status-chip ' + statusClass(run) + '">' + statusText(run) + '</span></td><td class="date-cell">' + displayDate(run) + '</td><td><button class="row-more" type="button" aria-label="Open report" data-open-report="' + id + '">' + icon('arrow') + '</button></td></tr>';
+  return '<tr data-run-status="' + (run.isDemo ? 'demo' : escapeHtml(run.status)) + '"><td><button class="table-open" type="button" data-open-report="' + id + '">' + (run.isDemo ? escapeHtml(run.label) : 'Research request') + '</button><span class="company-symbol">' + exchange + (run.isDemo ? ' · sample' : '') + '</span></td><td class="question-cell">' + query + '</td><td><span class="status-chip ' + statusClass(run) + '">' + statusText(run) + '</span></td><td class="date-cell">' + displayDate(run) + '</td><td><button class="row-more" type="button" aria-label="Open report" data-open-report="' + id + '">' + icon('arrow') + '</button></td></tr>';
 }
 
 function renderRunTable(runs, showFooter) {
@@ -264,11 +264,23 @@ function renderOverview() {
       '<p class="run-question">' + escapeHtml(latest.query) + '</p><div class="iteration-label"><span>Iteration ' + (latest.iterationCount == null ? 1 : latest.iterationCount) + ' of ' + MAX_ITERATIONS + '</span><span>' + (latest.status === 'running' ? 'Research in progress' : latest.isDemo ? 'Example only' : String(latest.status).toUpperCase()) + '</span></div>' +
       timelineMarkup(latest) + '<button class="button button-primary panel-full-button" type="button" data-open-report="' + escapeHtml(latest.id) + '">Open report ' + icon('arrow') + '</button></div>'
     : '<div class="panel-content"><div class="panel-empty-state latest-empty"><span class="empty-icon">' + icon('clock') + '</span><strong>No recent research run</strong><p>Start a research loop above to see its live status and report here.</p></div></div>';
-  return '<section class="query-section"><h1>Start a Research Loop</h1><p class="section-subtitle">Ask a question. The research loop checks available evidence and reports its limitations.</p><form id="research-form" class="query-form">' +
-    '<label class="query-control"><span class="sr-only">Research question</span>' + icon('search') + '<textarea id="research-query" name="query" aria-describedby="query-error" minlength="12" required placeholder="Ask about a company, market move, or fundamental trend…"></textarea></label>' +
+  return '<div class="overview-hero-grid">' +
+    '<section class="query-section"><h1>Research Indian equities</h1><p class="section-subtitle">Ask about an NSE or BSE listing. Review the sources, what they support and what remains unknown.</p>' +
+    '<form id="research-form" class="query-form">' +
+    '<label class="query-control"><span class="sr-only">Research question</span>' + icon('search') + '<textarea id="research-query" name="query" aria-describedby="query-error" minlength="12" maxlength="2000" required placeholder="What changed in the latest earnings report?"></textarea></label>' +
     '<label class="query-select-wrap"><span class="sr-only">Exchange</span><select class="query-select" id="research-exchange" name="exchange"><option value="NSE">NSE</option><option value="BSE">BSE</option><option value="NSE / BSE">NSE / BSE</option></select></label>' +
     '<button class="button button-primary" type="submit"' + disabled + '>' + buttonText + icon('arrow') + '</button></form>' +
-    '<div class="query-footnote"><span>' + backendMessage + '</span><span class="query-error" id="query-error" aria-live="polite"></span></div></section>' +
+    '<div class="query-footnote"><span>' + backendMessage + '</span><span class="query-error" id="query-error" aria-live="polite"></span></div>' +
+    (state.backendAvailable
+      ? '<button class="button button-quiet" type="button" data-view="settings">Check research providers ' + icon('arrow') + '</button>'
+      : '<button class="button button-quiet" type="button" data-open-report="' + DEMO_RUN.id + '">Explore an example report ' + icon('arrow') + '</button>') +
+    '</section>' +
+    '<aside class="nexus-panel" aria-labelledby="stage-title">' +
+    '<div class="nexus-head"><h2 class="nexus-title" id="stage-title">How the loop works</h2>' +
+    '<div class="nexus-controls"><button class="nexus-btn" id="nexus-pause-btn" type="button">Pause</button><button class="nexus-btn" id="nexus-reset-btn" type="button">Reset</button></div></div>' +
+    '<div class="neural-nexus-3d-container" id="neural-nexus-3d" role="group" tabindex="0" aria-label="Workflow diagram. Drag or use arrow keys to rotate, R to reset."></div>' +
+    '<div class="nexus-foot"><select id="stage-picker" aria-label="Explore research stage"></select><p id="stage-description" aria-live="polite"></p></div>' +
+    '</aside></div>' +
     renderProcess(latest) +
     '<section class="overview-grid"><div class="panel"><div class="panel-head"><h2 class="section-title">Recent research runs</h2><button class="button button-quiet" type="button" data-view="runs">View all runs ' + icon('arrow') + '</button></div>' + renderRunTable(runs.slice(0, 4), true) + '</div>' +
     '<aside class="panel run-panel"><div class="panel-head"><h2 class="section-title">Latest run</h2><span class="panel-head-meta">' + (latest ? (latest.isDemo ? 'Example' : displayDate(latest)) : 'Waiting for a run') + '</span></div>' + latestPanel + '</aside></section>';
@@ -278,7 +290,7 @@ function renderRunsPage() {
   const runs = getAllRuns();
   return '<div class="page-head"><div><h1>Research runs</h1><p>Review server-saved research requests, source counts, quality scores, and run traces.</p></div><button class="button button-primary" type="button" data-new-research>' + icon('plus') + ' New research</button></div>' +
     '<div class="demo-notice compact page-intro-notice">' + icon('info') + '<div><strong>Server-saved research runs</strong><p>Examples are marked as demo. Live runs show their provider gaps, source records, and status.</p></div></div>' +
-    '<section class="panel list-panel"><div class="list-toolbar"><div class="toolbar"><label class="search-control">' + icon('search') + '<span class="sr-only">Search runs</span><input type="search" id="run-search" placeholder="Search research questions" /></label><select class="filter-select" id="run-filter" aria-label="Filter runs"><option value="all">All runs</option><option value="completed">Completed</option><option value="limited">Limited</option><option value="failed">Failed</option><option value="demo">Demo only</option></select></div><span class="result-count" id="run-result-count" role="status" aria-live="polite">' + runs.length + ' items</span></div><div id="runs-table">' + renderRunTable(runs, false) + '</div></section>';
+    '<section class="panel list-panel"><div class="list-toolbar"><div class="toolbar"><label class="search-control">' + icon('search') + '<span class="sr-only">Search runs</span><input type="search" id="run-search" placeholder="Search research questions" /></label><select class="filter-select" id="run-filter" aria-label="Filter runs"><option value="all">All runs</option><option value="running">Running</option><option value="completed">Completed</option><option value="limited">Limited</option><option value="failed">Failed</option><option value="demo">Demo only</option></select></div><span class="result-count" id="run-result-count" role="status" aria-live="polite">' + runs.length + ' items</span></div><div id="runs-table">' + renderRunTable(runs, false) + '</div></section>';
 }
 
 function renderReportsPage() {
@@ -535,7 +547,11 @@ function renderApp(preserveContentState) {
       return element.getAttribute(focusAction) === focusActionValue && focusClasses.every(function (className) { return element.classList.contains(className); });
     }) || null;
   }
+  if (state.activeView === 'runs') filterRunRows();
   if (nextFocus && !nextFocus.disabled) nextFocus.focus({ preventScroll: true });
+  if (window.ResearchLoop3D && typeof window.ResearchLoop3D.mount === 'function') {
+    window.ResearchLoop3D.mount();
+  }
 }
 
 async function apiRequest(url, options) {
@@ -671,15 +687,11 @@ function filterRunRows() {
   const previousEmpty = body.querySelector('.filter-empty');
   if (previousEmpty) previousEmpty.remove();
   let visible = 0;
-  body.querySelectorAll('tr').forEach(function (row) {
-    const rowText = row.textContent.toLowerCase();
-    const isDemo = row.textContent.toLowerCase().includes('demo only');
-    const isLimited = row.textContent.toLowerCase().includes('limited');
-    const isCompleted = row.textContent.toLowerCase().includes('completed');
-    const isFailed = row.textContent.toLowerCase().includes('failed');
-    const matchStatus = status === 'all' || (status === 'demo' && isDemo) || (status === 'limited' && isLimited) ||
-      (status === 'completed' && isCompleted) || (status === 'failed' && isFailed);
-    const show = rowText.includes(query) && matchStatus;
+  const rows = body.querySelectorAll('tr[data-run-status]');
+  if (!rows.length) return;
+  rows.forEach(function (row) {
+    const matchStatus = status === 'all' || status === row.dataset.runStatus;
+    const show = row.querySelector('.question-cell').textContent.toLowerCase().includes(query) && matchStatus;
     row.hidden = !show;
     if (show && !row.querySelector('.table-empty')) visible += 1;
   });
@@ -772,7 +784,7 @@ document.addEventListener('click', function (event) {
     return;
   }
   if (event.target.closest('.workspace-button')) {
-    showToast('This local workspace is served by the ResearchLoop backend.');
+    setView('settings');
     return;
   }
   const exportButton = event.target.closest('[data-export]');
@@ -843,6 +855,10 @@ document.addEventListener('submit', function (event) {
       showToast('That symbol is already in the watchlist.');
       return;
     }
+    if (!state.backendAvailable) {
+      showToast('Backend is unavailable in static preview. Start the local server to save symbols.');
+      return;
+    }
     apiRequest('/api/watchlist', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
@@ -882,7 +898,44 @@ document.addEventListener('keydown', function (event) {
   }
 });
 
+function applyTheme(theme) {
+  const next = theme === 'light' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = next;
+  try { window.localStorage.setItem('researchloop-theme', next); } catch (e) {}
+  const toggle = document.getElementById('theme-toggle');
+  const label = document.getElementById('theme-toggle-label');
+  if (toggle) {
+    toggle.setAttribute('aria-pressed', String(next === 'light'));
+    toggle.setAttribute('aria-label', next === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
+  }
+  if (label) label.textContent = next === 'dark' ? 'Light' : 'Dark';
+}
+
+const themeToggleButton = document.getElementById('theme-toggle');
+if (themeToggleButton) {
+  themeToggleButton.addEventListener('click', function () {
+    const current = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+    const next = current === 'dark' ? 'light' : 'dark';
+    applyTheme(next);
+    showToast(next === 'light' ? 'Light theme enabled.' : 'Dark theme enabled.');
+  });
+}
+
+(function initTheme() {
+  let saved = 'dark';
+  try {
+    if (window.localStorage.getItem('researchloop-theme') === 'light') saved = 'light';
+  } catch (e) {}
+  applyTheme(saved);
+})();
+
 async function bootstrap() {
+  if (window.location.hostname.endsWith('github.io')) {
+    state.providerHealth = {};
+    setBackendStatus(false);
+    renderApp();
+    return;
+  }
   try {
     await apiRequest('/api/session');
     const values = await Promise.all([
