@@ -11,6 +11,12 @@ Evidence-first multi-stage verification workflow and live web workspace for rese
 
 [Static workspace preview](https://deepnayan832.github.io/researchloop-ai/) · Start the Node server to run research and save results.
 
+## Website preview
+
+![Center company research around an interactive seven-stage evidence graph](docs/workspace.jpg)
+
+The screenshot shows the local Pages preview with a bundled sample report. Run npm ci, npm run build and npm run server:start for saved research and watchlists. Choose a stage from the diagram or selector to inspect its purpose. Provider availability is listed in Settings.
+
 ## Overview
 
 **ResearchLoop AI** refuses to fabricate investment conclusions or fill missing evidence with plausible claims. Every research run decomposes a question into atomic sub-questions, retrieves sources, classifies primary vs. secondary evidence, scores completeness against an explicit critic gate (passing threshold: `85`, maximum `4` iterations), performs targeted retries only for unanswered required gaps, and outputs either a cited synthesis or an explicit `LIMITED` / `DATA NOT AVAILABLE` report.
@@ -57,7 +63,7 @@ The browser sends queries to the server over HTTP. Each query is planned, resear
 |---|---|
 | **Runtime** | Node.js `>=22.13.0` (`node:http`, `node:crypto`, built-in `node:sqlite`) |
 | **Language** | TypeScript (`strict`, `noUncheckedIndexedAccess`, `NodeNext`) |
-| **Frontend** | Vanilla HTML5, CSS3 Obsidian Glass UI (`styles.css`, `styles-3d.css`), Vanilla JS SPA (`app.js`), HTML5 Canvas 3D graph (`assets/neural-graph-3d.js`) |
+| **Frontend** | Vanilla HTML5, CSS research workspace (`styles.css`, `styles-3d.css`), Vanilla JS SPA (`app.js`), HTML5 Canvas 3D graph (`assets/neural-graph-3d.js`) |
 | **External Providers (Optional)** | OpenAI-compatible Chat Completions LLM API, Tavily Search API, GDELT Doc API, Yahoo Finance chart endpoint |
 | **Testing** | Node built-in test runner (`node:test` via `tsx --test`) + deterministic CLI evaluator |
 | **Deployment** | Docker, Docker Compose + Caddy reverse proxy (`compose.yaml`, `deploy/Caddyfile`), Render Blueprint (`render.yaml`) |

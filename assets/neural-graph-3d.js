@@ -83,13 +83,13 @@
       return {
         label: stage[0], x: 106 * Math.cos(angle), y: 86 * Math.sin(angle),
         z: 42 * Math.sin(2 * angle), radius: 11,
-        color: index === 5 ? '#fbbf24' : index === 4 ? '#c4b5fd' : '#5eead4'
+        color: index === 5 ? '#fbbf24' : index === 4 ? '#c4b5fd' : '#b98aff'
       };
     });
     var edges = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 1], [4, 6]];
 
     function resize() {
-      var dpr = Math.min(window.devicePixelRatio || 1, constrained ? 1 : 2);
+      var dpr = Math.min(window.devicePixelRatio || 1, constrained ? 1 : 1.5);
       var width = container.clientWidth || 320;
       var height = container.clientHeight || 220;
 
@@ -101,6 +101,10 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       render();
     }
+
+    // The two arcs leave the centre clear for the question composer.
+    // The compact layout retains the rotatable, full-depth diagram.
+    function wide() { return matchMedia('(min-width: 901px)').matches; }
 
     function projectNodes(width, height) {
       var cx = width / 2;
@@ -121,6 +125,19 @@
         var y2 = y1 * cosX - z1 * sinX;
         var z2 = y1 * sinX + z1 * cosX;
         var scale = Math.min(1.05, width / 252, height / 234) * fov / (fov + z2);
+        if (wide()) {
+          var left = i < 4;
+          var row = left ? i : i - 4;
+          var phase = row * 1.65 + rotY;
+          var spread = Math.min(170, width * .114);
+          var offset = spread * (.8 + .36 * Math.cos(phase) + .15 * Math.sin(rotX));
+          projected.push({
+            idx: i, label: n.label, px: left ? offset : width - offset,
+            py: height * ((row + (left ? .6 : .95)) / 4) + 12 * Math.sin(rotX + phase),
+            depth: z2, scale: scale, radius: 9 * scale, color: n.color
+          });
+          continue;
+        }
         projected.push({
           idx: i,
           label: n.label,
@@ -141,15 +158,36 @@
       ctx.clearRect(0, 0, width, height);
 
       var projected = projectNodes(width, height);
+      if (wide()) {
+        ctx.save();
+        ctx.lineWidth = 1;
+        for (var ring = 0; ring < 3; ring++) {
+          ctx.strokeStyle = 'rgba(180,145,255,.19)';
+          ctx.beginPath();
+          ctx.ellipse(width/2, height/2, width*(.426 + ring*.038), height*(.59 + ring*.028),
+            (ring-1)*.13 + .025*Math.sin(time*.25), 0, Math.PI*2);
+          ctx.stroke();
+        }
+        for (var k = 0; k < (constrained ? 28 : 94); k++) {
+          var angle = k * 2.39996 + time*.018;
+          ctx.fillStyle = 'rgba(200,185,255,' + (.48 + .36*Math.sin(time+k)) + ')';
+          ctx.beginPath();
+          ctx.arc(width*(.5 + (.36 + (k%8)*.023)*Math.cos(angle)),
+            height*(.5+.54*Math.sin(angle)), k%6 ? .85 : 1.8, 0, Math.PI*2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
 
       ctx.save();
       for (var e = 0; e < edges.length; e++) {
         var p1 = projected[edges[e][0]];
         var p2 = projected[edges[e][1]];
         if (!p1 || !p2) continue;
+        if (wide() && (p1.px < width/2) !== (p2.px < width/2)) continue;
         var edgeAlpha = Math.max(0.18, Math.min(0.6, (p1.scale + p2.scale) * 0.34));
         ctx.setLineDash(e === 5 ? [4, 4] : []);
-        ctx.strokeStyle = e === 5 ? '#fbbf24' : 'rgba(94, 234, 212, ' + edgeAlpha.toFixed(2) + ')';
+        ctx.strokeStyle = e === 5 ? '#fbbf24' : 'rgba(190, 142, 255, ' + edgeAlpha.toFixed(2) + ')';
         ctx.lineWidth = Math.max(1, 1.5 * ((p1.scale + p2.scale) / 2));
         ctx.beginPath();
         ctx.moveTo(p1.px, p1.py);
@@ -158,7 +196,7 @@
 
         if (!prefersReducedMotion && !isPaused && !constrained) {
           var pulseT = (time * 0.75 + e * 0.29) % 1;
-          ctx.fillStyle = '#a7f3d0';
+          ctx.fillStyle = '#f3ceff';
           ctx.beginPath();
           ctx.arc(p1.px + (p2.px - p1.px) * pulseT, p1.py + (p2.py - p1.py) * pulseT, 2.2 * p1.scale, 0, Math.PI * 2);
           ctx.fill();
@@ -173,7 +211,11 @@
 
         ctx.save();
         ctx.shadowColor = pt.color;
-        ctx.shadowBlur = pt.idx === activeIndex ? 18 : 0;
+        ctx.shadowBlur = pt.idx === activeIndex ? 24 : 12;
+        ctx.strokeStyle = 'rgba(181,139,255,.42)';
+        ctx.beginPath();
+        ctx.arc(pt.px, pt.py, pt.radius+6, 0, Math.PI*2);
+        ctx.stroke();
 
         var grad = ctx.createRadialGradient(pt.px - pt.radius * 0.3, pt.py - pt.radius * 0.3, 1, pt.px, pt.py, pt.radius);
         grad.addColorStop(0, '#ffffff');
@@ -190,7 +232,7 @@
         ctx.stroke();
         ctx.restore();
 
-        if (pt.idx === activeIndex) {
+        if (pt.idx === activeIndex || wide()) {
           ctx.save();
           ctx.font = '600 13px system-ui, sans-serif';
           ctx.textAlign = 'center';
@@ -201,8 +243,8 @@
           var dist = Math.hypot(dx, dy) || 1;
           var labelX = pt.px + (dx / dist) * (pt.radius + 14);
           var labelY = pt.py + (dy / dist) * (pt.radius + 13) + 4;
-          var x = Math.min(width - 42, Math.max(42, labelX));
-          var y = Math.min(height - 10, Math.max(16, labelY));
+          var x = Math.min(width - 42, Math.max(42, wide() ? pt.px : labelX));
+          var y = Math.min(height - 10, Math.max(16, wide() ? pt.py + pt.radius + 24 : labelY));
           ctx.strokeText(pt.label, x, y);
           ctx.fillStyle = '#f8fafc';
           ctx.fillText(pt.label, x, y);
@@ -223,6 +265,10 @@
       if (!isVisible || document.hidden || isPaused || prefersReducedMotion) {
         animId = null;
         render();
+        return;
+      }
+      if (lastFrame && now - lastFrame < 30) {
+        animId = requestAnimationFrame(loop);
         return;
       }
       var elapsed = lastFrame ? Math.min(now - lastFrame, 64) : 16;
