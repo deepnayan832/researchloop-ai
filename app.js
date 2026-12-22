@@ -901,6 +901,8 @@ document.addEventListener('keydown', function (event) {
 function applyTheme(theme) {
   const next = theme === 'light' ? 'light' : 'dark';
   document.documentElement.dataset.theme = next;
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) metaTheme.setAttribute('content', next === 'light' ? '#f8fafc' : '#080d16');
   try { window.localStorage.setItem('researchloop-theme', next); } catch (e) {}
   const toggle = document.getElementById('theme-toggle');
   const label = document.getElementById('theme-toggle-label');

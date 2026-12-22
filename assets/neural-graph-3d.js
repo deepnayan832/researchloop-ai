@@ -148,8 +148,8 @@
         var p2 = projected[edges[e][1]];
         if (!p1 || !p2) continue;
         var edgeAlpha = Math.max(0.18, Math.min(0.6, (p1.scale + p2.scale) * 0.34));
-        ctx.setLineDash(e === 6 ? [4, 4] : []);
-        ctx.strokeStyle = e === 6 ? '#fbbf24' : 'rgba(94, 234, 212, ' + edgeAlpha.toFixed(2) + ')';
+        ctx.setLineDash(e === 5 ? [4, 4] : []);
+        ctx.strokeStyle = e === 5 ? '#fbbf24' : 'rgba(94, 234, 212, ' + edgeAlpha.toFixed(2) + ')';
         ctx.lineWidth = Math.max(1, 1.5 * ((p1.scale + p2.scale) / 2));
         ctx.beginPath();
         ctx.moveTo(p1.px, p1.py);
@@ -195,9 +195,14 @@
           ctx.font = '600 13px system-ui, sans-serif';
           ctx.textAlign = 'center';
           ctx.lineWidth = 3;
-          ctx.strokeStyle = 'rgba(8, 13, 22, 0.9)';
-          var x = Math.min(width - 40, Math.max(40, pt.px));
-          var y = pt.py > height - 32 ? pt.py - pt.radius - 9 : pt.py + pt.radius + 16;
+          ctx.strokeStyle = 'rgba(8, 13, 22, 0.92)';
+          var dx = pt.px - width / 2;
+          var dy = pt.py - height / 2;
+          var dist = Math.hypot(dx, dy) || 1;
+          var labelX = pt.px + (dx / dist) * (pt.radius + 14);
+          var labelY = pt.py + (dy / dist) * (pt.radius + 13) + 4;
+          var x = Math.min(width - 42, Math.max(42, labelX));
+          var y = Math.min(height - 10, Math.max(16, labelY));
           ctx.strokeText(pt.label, x, y);
           ctx.fillStyle = '#f8fafc';
           ctx.fillText(pt.label, x, y);
@@ -282,8 +287,8 @@
       } else if (!prefersReducedMotion && !isPaused && !constrained) {
         var nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
         var ny = ((e.clientY - rect.top) / rect.height) * 2 - 1;
-        targetRotX = 0.22 - ny * 0.25;
-        targetRotY += nx * 0.01;
+        targetRotX = 0.22 - ny * 0.22;
+        targetRotY = 0.68 + nx * 0.32;
       }
     }
 
@@ -313,6 +318,8 @@
     function onPauseClick() {
       isPaused = !isPaused;
       syncLoop();
+      var announce = document.getElementById('workflow-announcement');
+      if (announce) announce.textContent = isPaused ? 'Workflow diagram animation paused.' : 'Workflow diagram animation resumed.';
     }
 
     function onResetClick() {
@@ -323,6 +330,8 @@
       activeIndex = 0;
       updateStage();
       render();
+      var announce = document.getElementById('workflow-announcement');
+      if (announce) announce.textContent = 'Workflow diagram view reset to Plan.';
     }
 
     function onMotionChange(e) {

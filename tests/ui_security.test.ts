@@ -111,4 +111,8 @@ test("uses scrypt password hashing for Basic Auth and removes legacy demo artifa
   const graphJs = fs.readFileSync(path.join(repoRoot, "assets", "neural-graph-3d.js"), "utf8");
   assert.match(graphJs, /webgl-fallback/);
   assert.match(graphJs, /aria-pressed/);
+  assert.match(graphJs, /e === 5 \? \[4, 4\] : \[\]/);
+  assert.match(graphJs, /workflow-announcement/);
+  const appJs = fs.readFileSync(path.join(repoRoot, "app.js"), "utf8");
+  assert.match(appJs, /meta\[name="theme-color"\]/);
 });
